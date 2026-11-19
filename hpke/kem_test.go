@@ -1,6 +1,7 @@
 package hpke_test
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
@@ -94,4 +95,73 @@ func checkKeysScheme(t *testing.T, kemID hpke.KEM) {
 		test.CheckNoErr(t, err, "unmarshal public key")
 		test.CheckOk(gotPk.Scheme().Name() == scheme.Name(), "unmarshaled public key scheme must match", t)
 	})
+}
+
+func TestKemKeysWrongScheme(t *testing.T) {
+	dhKEMs := []hpke.KEM{
+		hpke.KEM_P256_HKDF_SHA256,
+		hpke.KEM_P384_HKDF_SHA384,
+		hpke.KEM_P521_HKDF_SHA512,
+		hpke.KEM_X25519_HKDF_SHA256,
+		hpke.KEM_X448_HKDF_SHA512,
+	}
+
+	for _, idA := range dhKEMs {
+		for _, idB := range dhKEMs {
+			if idA == idB {
+				continue
+			}
+			checkWrongSchemeKeys(t, idA, idB)
+		}
+	}
+}
+
+func checkWrongSchemeKeys(t *testing.T, idA, idB hpke.KEM) {
+	schemeA, pkA, skA := genKeyPair(t, idA)
+	schemeB, pkB, skB := genKeyPair(t, idB)
+	authA := schemeA.(kem.AuthScheme)
+
+	// calcDH names the key it rejects, except between two NIST curves:
+	// there both keys have the KEM's own type and crypto/ecdh reports the
+	// curve mismatch instead.
+	wantPub, wantPriv := hpke.ErrInvalidKEMPublicKey, hpke.ErrInvalidKEMPrivateKey
+	if isShortKEM(idA) && isShortKEM(idB) {
+		wantPub, wantPriv = nil, nil
+	}
+
+	t.Run(schemeA.Name()+"/"+schemeB.Name(), func(t *testing.T) {
+		ct, _, err := schemeA.Encapsulate(pkA)
+		test.CheckNoErr(t, err, "encapsulate")
+
+		_, _, err = schemeA.Encapsulate(pkB)
+		checkWrongSchemeErr(t, err, wantPub, "encapsulate to a foreign public key must fail")
+
+		_, err = schemeA.Decapsulate(skB, ct)
+		checkWrongSchemeErr(t, err, wantPriv, "decapsulate with a foreign private key must fail")
+
+		_, _, err = authA.AuthEncapsulate(pkA, skB)
+		checkWrongSchemeErr(t, err, wantPriv, "auth encapsulate with a foreign private key must fail")
+
+		_, err = authA.AuthDecapsulate(skA, ct, pkB)
+		checkWrongSchemeErr(t, err, wantPub, "auth decapsulate with a foreign public key must fail")
+	})
+}
+
+// checkWrongSchemeErr fails if err is nil, or if it is not want. A nil want
+// means only that some error is required.
+func checkWrongSchemeErr(t *testing.T, err, want error, msg string) {
+	t.Helper()
+	test.CheckIsErr(t, err, msg)
+	if want != nil && !errors.Is(err, want) {
+		test.ReportError(t, err, want, msg)
+	}
+}
+
+func isShortKEM(id hpke.KEM) bool {
+	switch id {
+	case hpke.KEM_P256_HKDF_SHA256, hpke.KEM_P384_HKDF_SHA384, hpke.KEM_P521_HKDF_SHA512:
+		return true
+	default:
+		return false
+	}
 }
