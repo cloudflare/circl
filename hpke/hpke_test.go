@@ -63,6 +63,34 @@ func Example() {
 	// Output: true
 }
 
+func testPSKRotationWithFreshPeers(
+	t *testing.T,
+	newPair func(*testing.T) (*hpke.Sender, *hpke.Receiver),
+	newSender func() (*hpke.Sender, error),
+	newReceiver func() (*hpke.Receiver, error),
+	check func(*testing.T, *hpke.Sender, *hpke.Receiver, string, []byte, []byte),
+) {
+	t.Helper()
+	t.Run("reused sender with fresh receiver", func(t *testing.T) {
+		sender, receiver := newPair(t)
+		check(t, sender, receiver, "psk", []byte("psk one"), []byte("id one"))
+		freshReceiver, err := newReceiver()
+		if err != nil {
+			t.Fatal(err)
+		}
+		check(t, sender, freshReceiver, "psk", []byte("psk two"), []byte("id two"))
+	})
+	t.Run("reused receiver with fresh sender", func(t *testing.T) {
+		sender, receiver := newPair(t)
+		check(t, sender, receiver, "psk", []byte("psk one"), []byte("id one"))
+		freshSender, err := newSender()
+		if err != nil {
+			t.Fatal(err)
+		}
+		check(t, freshSender, receiver, "psk", []byte("psk two"), []byte("id two"))
+	})
+}
+
 func TestHybridKEMMalformedInputs(t *testing.T) {
 	scheme := hpke.KEM_X25519_KYBER768_DRAFT00.Scheme()
 	pk, sk, err := scheme.GenerateKeyPair()
@@ -185,9 +213,11 @@ func TestSetupModeInputsPerCall(t *testing.T) {
 			check(t, sender, receiver, "base", nil, nil)
 		})
 		t.Run("PSK twice with different inputs", func(t *testing.T) {
-			sender, receiver := newPair(t)
-			check(t, sender, receiver, "psk", []byte("psk one"), []byte("id one"))
-			check(t, sender, receiver, "psk", []byte("psk two"), []byte("id two"))
+			testPSKRotationWithFreshPeers(t, newPair,
+				func() (*hpke.Sender, error) { return suite.NewSender(pkR, []byte(info)) },
+				func() (*hpke.Receiver, error) { return suite.NewReceiver(skR, []byte(info)) },
+				check,
+			)
 		})
 	})
 	transitions := []struct {
