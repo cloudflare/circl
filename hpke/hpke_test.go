@@ -97,6 +97,131 @@ func TestHybridKEMMalformedInputs(t *testing.T) {
 	}
 }
 
+// TestSetupModeInputsPerCall checks that each Setup* call uses only the mode
+// inputs supplied by that call. The Setup* documentation describes creation
+// of a new HPKE context; RFC 9180 Section 5.1 binds PSK and PSK ID to the
+// selected mode, and requires them together or not at all. A previous call's
+// mode-specific inputs must not affect a later context. Concurrent calls on
+// the same Sender or Receiver are outside this test and its contract.
+func TestSetupModeInputsPerCall(t *testing.T) {
+	const info = "mode input test"
+	suite := hpke.NewSuite(hpke.KEM_X25519_HKDF_SHA256, hpke.KDF_HKDF_SHA256, hpke.AEAD_AES128GCM)
+	scheme := hpke.KEM_X25519_HKDF_SHA256.Scheme()
+	pkR, skR := scheme.DeriveKeyPair(bytes.Repeat([]byte{1}, scheme.SeedSize()))
+	skSSeed := bytes.Repeat([]byte{2}, scheme.SeedSize())
+	pkS, skS := scheme.DeriveKeyPair(skSSeed)
+
+	newPair := func(t *testing.T) (*hpke.Sender, *hpke.Receiver) {
+		t.Helper()
+		sender, err := suite.NewSender(pkR, []byte(info))
+		if err != nil {
+			t.Fatal(err)
+		}
+		receiver, err := suite.NewReceiver(skR, []byte(info))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sender, receiver
+	}
+	check := func(t *testing.T, sender *hpke.Sender, receiver *hpke.Receiver, mode string, psk, pskID []byte) {
+		t.Helper()
+		var enc []byte
+		var sealer hpke.Sealer
+		var opener hpke.Opener
+		var err error
+		switch mode {
+		case "base":
+			enc, sealer, err = sender.Setup(bytes.NewReader(bytes.Repeat([]byte{3}, 64)))
+			if err == nil {
+				opener, err = receiver.Setup(enc)
+			}
+		case "psk":
+			enc, sealer, err = sender.SetupPSK(bytes.NewReader(bytes.Repeat([]byte{4}, 64)), psk, pskID)
+			if err == nil {
+				opener, err = receiver.SetupPSK(enc, psk, pskID)
+			}
+		case "auth":
+			enc, sealer, err = sender.SetupAuth(bytes.NewReader(bytes.Repeat([]byte{5}, 64)), skS)
+			if err == nil {
+				opener, err = receiver.SetupAuth(enc, pkS)
+			}
+		case "authpsk":
+			enc, sealer, err = sender.SetupAuthPSK(bytes.NewReader(bytes.Repeat([]byte{6}, 64)), skS, psk, pskID)
+			if err == nil {
+				opener, err = receiver.SetupAuthPSK(enc, psk, pskID, pkS)
+			}
+		default:
+			t.Fatalf("unknown mode %q", mode)
+		}
+		if err != nil {
+			t.Fatalf("%s setup: %v", mode, err)
+		}
+		plaintext := []byte("round trip")
+		ciphertext, err := sealer.Seal(plaintext, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := opener.Open(ciphertext, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(got, plaintext) {
+			t.Fatalf("%s round trip got %q, want %q", mode, got, plaintext)
+		}
+	}
+
+	t.Run("fresh modes", func(t *testing.T) {
+		for _, mode := range []string{"base", "psk", "auth", "authpsk"} {
+			t.Run(mode, func(t *testing.T) {
+				sender, receiver := newPair(t)
+				check(t, sender, receiver, mode, []byte("psk one"), []byte("id one"))
+			})
+		}
+	})
+	t.Run("same-mode reuse", func(t *testing.T) {
+		t.Run("Base twice", func(t *testing.T) {
+			sender, receiver := newPair(t)
+			check(t, sender, receiver, "base", nil, nil)
+			check(t, sender, receiver, "base", nil, nil)
+		})
+		t.Run("PSK twice with different inputs", func(t *testing.T) {
+			sender, receiver := newPair(t)
+			check(t, sender, receiver, "psk", []byte("psk one"), []byte("id one"))
+			check(t, sender, receiver, "psk", []byte("psk two"), []byte("id two"))
+		})
+	})
+	transitions := []struct {
+		name, first, second string
+	}{
+		{"psk to base", "psk", "base"},
+		{"authpsk to auth", "authpsk", "auth"},
+		{"auth to base", "auth", "base"},
+		{"authpsk to base", "authpsk", "base"},
+	}
+	for _, tc := range transitions {
+		t.Run("Sender transitions/"+tc.name, func(t *testing.T) {
+			sender, receiver := newPair(t)
+			check(t, sender, receiver, tc.first, []byte("psk one"), []byte("id one"))
+			var err error
+			receiver, err = suite.NewReceiver(skR, []byte(info))
+			if err != nil {
+				t.Fatal(err)
+			}
+			check(t, sender, receiver, tc.second, []byte("psk two"), []byte("id two"))
+		})
+		t.Run("Receiver transitions/"+tc.name, func(t *testing.T) {
+			sender, receiver := newPair(t)
+			check(t, sender, receiver, tc.first, []byte("psk one"), []byte("id one"))
+			var err error
+			sender, err = suite.NewSender(pkR, []byte(info))
+			if err != nil {
+				t.Fatal(err)
+			}
+			check(t, sender, receiver, tc.second, []byte("psk two"), []byte("id two"))
+		})
+	}
+}
+
 func runHpkeBenchmark(b *testing.B, kem hpke.KEM, kdf hpke.KDF, aead hpke.AEAD) {
 	suite := hpke.NewSuite(kem, kdf, aead)
 
