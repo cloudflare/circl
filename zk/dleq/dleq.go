@@ -20,7 +20,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/cloudflare/circl/group"
+	"github.com/linckode/circl/group"
 )
 
 const (

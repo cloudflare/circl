@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cloudflare/circl/pki"
-	"github.com/cloudflare/circl/sign"
-	"github.com/cloudflare/circl/sign/schemes"
+	"github.com/linckode/circl/pki"
+	"github.com/linckode/circl/sign"
+	"github.com/linckode/circl/sign/schemes"
 )
 
 // Schemes without an object identifier, such as Dilithium and SLH-DSA, must

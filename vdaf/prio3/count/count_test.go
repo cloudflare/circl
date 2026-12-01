@@ -3,7 +3,7 @@ package count
 import (
 	"testing"
 
-	"github.com/cloudflare/circl/vdaf/prio3/internal/flp_test"
+	"github.com/linckode/circl/vdaf/prio3/internal/flp_test"
 )
 
 func TestCount(t *testing.T) {

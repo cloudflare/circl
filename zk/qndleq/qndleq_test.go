@@ -5,9 +5,9 @@ import (
 	"math/big"
 	"testing"
 
-	"github.com/cloudflare/circl/internal/test"
-	cmath "github.com/cloudflare/circl/math"
-	"github.com/cloudflare/circl/zk/qndleq"
+	"github.com/linckode/circl/internal/test"
+	cmath "github.com/linckode/circl/math"
+	"github.com/linckode/circl/zk/qndleq"
 )
 
 func TestProve(t *testing.T) {

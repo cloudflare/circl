@@ -3,7 +3,7 @@ package fourq
 import (
 	"math/big"
 
-	"github.com/cloudflare/circl/internal/conv"
+	"github.com/linckode/circl/internal/conv"
 )
 
 // Size of scalars used for point multiplication.

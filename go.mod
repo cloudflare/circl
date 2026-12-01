@@ -1,6 +1,6 @@
-module github.com/cloudflare/circl
+module github.com/linckode/circl
 
-go 1.25.0
+go 1.26.0
 
 require (
 	github.com/bwesterb/go-ristretto v1.2.4

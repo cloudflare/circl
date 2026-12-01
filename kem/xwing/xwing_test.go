@@ -6,8 +6,8 @@ import (
 	"io"
 	"testing"
 
-	"github.com/cloudflare/circl/internal/sha3"
-	"github.com/cloudflare/circl/internal/test"
+	"github.com/linckode/circl/internal/sha3"
+	"github.com/linckode/circl/internal/test"
 )
 
 func writeHex(t *testing.T, w io.Writer, prefix string, val interface{}) {

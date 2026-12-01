@@ -10,9 +10,9 @@ import (
 	"errors"
 	"io"
 
-	"github.com/cloudflare/circl/sign"
-	common "github.com/cloudflare/circl/sign/internal/dilithium"
-	"github.com/cloudflare/circl/sign/mldsa/mldsa44/internal"
+	"github.com/linckode/circl/sign"
+	common "github.com/linckode/circl/sign/internal/dilithium"
+	"github.com/linckode/circl/sign/mldsa/mldsa44/internal"
 )
 
 const (

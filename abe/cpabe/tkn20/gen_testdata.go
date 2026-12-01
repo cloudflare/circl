@@ -8,8 +8,8 @@ import (
 	"encoding"
 	"os"
 
-	cpabe "github.com/cloudflare/circl/abe/cpabe/tkn20"
-	"github.com/cloudflare/circl/xof"
+	cpabe "github.com/linckode/circl/abe/cpabe/tkn20"
+	"github.com/linckode/circl/xof"
 )
 
 func writeToFile(name string, data []byte) {

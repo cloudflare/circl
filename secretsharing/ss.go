@@ -30,8 +30,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/cloudflare/circl/group"
-	"github.com/cloudflare/circl/math/polynomial"
+	"github.com/linckode/circl/group"
+	"github.com/linckode/circl/math/polynomial"
 )
 
 var errZeroID = errors.New("secretsharing: share ID cannot be zero")

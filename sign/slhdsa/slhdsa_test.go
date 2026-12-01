@@ -6,10 +6,10 @@ import (
 	"io"
 	"testing"
 
-	"github.com/cloudflare/circl/internal/sha3"
-	"github.com/cloudflare/circl/internal/test"
-	"github.com/cloudflare/circl/sign/slhdsa"
-	"github.com/cloudflare/circl/xof"
+	"github.com/linckode/circl/internal/sha3"
+	"github.com/linckode/circl/internal/test"
+	"github.com/linckode/circl/sign/slhdsa"
+	"github.com/linckode/circl/xof"
 )
 
 var fastSign = [...]slhdsa.ID{

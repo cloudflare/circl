@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/cloudflare/circl/ecc/bls12381/ff"
-	"github.com/cloudflare/circl/internal/test"
+	"github.com/linckode/circl/ecc/bls12381/ff"
+	"github.com/linckode/circl/internal/test"
 )
 
 func TestProdPair(t *testing.T) {

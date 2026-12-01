@@ -1,7 +1,7 @@
 package internal
 
 import (
-	common "github.com/cloudflare/circl/sign/internal/dilithium"
+	common "github.com/linckode/circl/sign/internal/dilithium"
 )
 
 // Writes p with norm less than or equal η into buf, which must be of

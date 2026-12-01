@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/cloudflare/circl/internal/test"
-	"github.com/cloudflare/circl/vdaf/prio3/internal/flp_test"
+	"github.com/linckode/circl/internal/test"
+	"github.com/linckode/circl/vdaf/prio3/internal/flp_test"
 )
 
 func TestSumVec(t *testing.T) {

@@ -23,7 +23,7 @@ import (
 	"io"
 	"math/big"
 
-	cmath "github.com/cloudflare/circl/math"
+	cmath "github.com/linckode/circl/math"
 )
 
 // GenerateKey generates a RSA keypair for its use in RSA threshold signatures.

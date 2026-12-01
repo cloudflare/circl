@@ -11,11 +11,11 @@ import (
 	"hash"
 	"io"
 
-	"github.com/cloudflare/circl/dh/x25519"
-	"github.com/cloudflare/circl/dh/x448"
-	"github.com/cloudflare/circl/kem"
-	"github.com/cloudflare/circl/kem/kyber/kyber768"
-	"github.com/cloudflare/circl/kem/xwing"
+	"github.com/linckode/circl/dh/x25519"
+	"github.com/linckode/circl/dh/x448"
+	"github.com/linckode/circl/kem"
+	"github.com/linckode/circl/kem/kyber/kyber768"
+	"github.com/linckode/circl/kem/xwing"
 	"golang.org/x/crypto/chacha20poly1305"
 	"golang.org/x/crypto/hkdf"
 )

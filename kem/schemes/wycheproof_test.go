@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cloudflare/circl/internal/test"
-	"github.com/cloudflare/circl/kem"
-	"github.com/cloudflare/circl/kem/schemes"
+	"github.com/linckode/circl/internal/test"
+	"github.com/linckode/circl/kem"
+	"github.com/linckode/circl/kem/schemes"
 )
 
 // ML-KEM test vectors from C2SP/wycheproof (testvectors_v1/mlkem_*.json).

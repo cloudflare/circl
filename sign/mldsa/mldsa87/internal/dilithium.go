@@ -7,8 +7,8 @@ import (
 	"crypto/subtle"
 	"io"
 
-	"github.com/cloudflare/circl/internal/sha3"
-	common "github.com/cloudflare/circl/sign/internal/dilithium"
+	"github.com/linckode/circl/internal/sha3"
+	common "github.com/linckode/circl/sign/internal/dilithium"
 )
 
 const (

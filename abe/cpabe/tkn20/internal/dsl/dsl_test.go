@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cloudflare/circl/abe/cpabe/tkn20/internal/dsl"
-	"github.com/cloudflare/circl/abe/cpabe/tkn20/internal/tkn"
+	"github.com/linckode/circl/abe/cpabe/tkn20/internal/dsl"
+	"github.com/linckode/circl/abe/cpabe/tkn20/internal/tkn"
 )
 
 var testCases = []struct {

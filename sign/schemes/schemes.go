@@ -14,18 +14,18 @@ package schemes
 import (
 	"strings"
 
-	"github.com/cloudflare/circl/sign"
-	dilithium2 "github.com/cloudflare/circl/sign/dilithium/mode2"
-	dilithium3 "github.com/cloudflare/circl/sign/dilithium/mode3"
-	dilithium5 "github.com/cloudflare/circl/sign/dilithium/mode5"
-	"github.com/cloudflare/circl/sign/ed25519"
-	"github.com/cloudflare/circl/sign/ed448"
-	"github.com/cloudflare/circl/sign/eddilithium2"
-	"github.com/cloudflare/circl/sign/eddilithium3"
-	"github.com/cloudflare/circl/sign/mldsa/mldsa44"
-	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
-	"github.com/cloudflare/circl/sign/mldsa/mldsa87"
-	"github.com/cloudflare/circl/sign/slhdsa"
+	"github.com/linckode/circl/sign"
+	dilithium2 "github.com/linckode/circl/sign/dilithium/mode2"
+	dilithium3 "github.com/linckode/circl/sign/dilithium/mode3"
+	dilithium5 "github.com/linckode/circl/sign/dilithium/mode5"
+	"github.com/linckode/circl/sign/ed25519"
+	"github.com/linckode/circl/sign/ed448"
+	"github.com/linckode/circl/sign/eddilithium2"
+	"github.com/linckode/circl/sign/eddilithium3"
+	"github.com/linckode/circl/sign/mldsa/mldsa44"
+	"github.com/linckode/circl/sign/mldsa/mldsa65"
+	"github.com/linckode/circl/sign/mldsa/mldsa87"
+	"github.com/linckode/circl/sign/slhdsa"
 )
 
 var allSchemes = [...]sign.Scheme{

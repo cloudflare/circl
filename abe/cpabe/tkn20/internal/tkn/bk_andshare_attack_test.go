@@ -21,7 +21,7 @@ import (
 	"fmt"
 	"testing"
 
-	pairing "github.com/cloudflare/circl/ecc/bls12381"
+	pairing "github.com/linckode/circl/ecc/bls12381"
 	"golang.org/x/crypto/blake2b"
 )
 

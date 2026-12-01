@@ -10,7 +10,7 @@ import (
 	"io"
 	"math/big"
 
-	"github.com/cloudflare/circl/internal/conv"
+	"github.com/linckode/circl/internal/conv"
 	"golang.org/x/crypto/cryptobyte"
 )
 

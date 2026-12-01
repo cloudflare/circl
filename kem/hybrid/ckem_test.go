@@ -5,7 +5,7 @@ import (
 	"crypto/ecdh"
 	"testing"
 
-	"github.com/cloudflare/circl/internal/test"
+	"github.com/linckode/circl/internal/test"
 )
 
 // DeriveKeyPair once read its seed through crypto/ecdh's GenerateKey, which

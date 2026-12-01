@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/cloudflare/circl/hpke"
-	"github.com/cloudflare/circl/internal/test"
-	"github.com/cloudflare/circl/kem"
+	"github.com/linckode/circl/hpke"
+	"github.com/linckode/circl/internal/test"
+	"github.com/linckode/circl/kem"
 )
 
 var kemIDs = []hpke.KEM{

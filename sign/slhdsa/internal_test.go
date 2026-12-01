@@ -3,7 +3,7 @@ package slhdsa
 import (
 	"testing"
 
-	"github.com/cloudflare/circl/internal/test"
+	"github.com/linckode/circl/internal/test"
 )
 
 func testInternal(t *testing.T, p *params) {

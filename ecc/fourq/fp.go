@@ -4,7 +4,7 @@ import (
 	"crypto/subtle"
 	"math/big"
 
-	"github.com/cloudflare/circl/internal/conv"
+	"github.com/linckode/circl/internal/conv"
 )
 
 var modulusP = Fp{

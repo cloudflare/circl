@@ -1,9 +1,9 @@
-module github.com/cloudflare/circl/sign/internal/dilithium/asm
+module github.com/linckode/circl/sign/internal/dilithium/asm
 
 go 1.24.0
 
 require (
-	github.com/cloudflare/circl v1.6.3
+	github.com/linckode/circl v1.6.3
 	github.com/mmcloughlin/avo v0.6.0
 )
 
@@ -12,4 +12,4 @@ require (
 	golang.org/x/tools v0.16.1 // indirect
 )
 
-replace github.com/cloudflare/circl => ../../../../
+replace github.com/linckode/circl => ../../../../

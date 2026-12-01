@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cloudflare/circl/internal/test"
-	"github.com/cloudflare/circl/xof"
+	"github.com/linckode/circl/internal/test"
+	"github.com/linckode/circl/xof"
 )
 
 type acvpKeyGenPrompt struct {

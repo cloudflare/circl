@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/cloudflare/circl/internal/test"
-	"github.com/cloudflare/circl/math"
+	"github.com/linckode/circl/internal/test"
+	"github.com/linckode/circl/math"
 )
 
 const Degree = 1024

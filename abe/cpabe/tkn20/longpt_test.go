@@ -7,9 +7,9 @@ import (
 	"io"
 	"testing"
 
-	cpabe "github.com/cloudflare/circl/abe/cpabe/tkn20"
-	"github.com/cloudflare/circl/internal/test"
-	"github.com/cloudflare/circl/xof"
+	cpabe "github.com/linckode/circl/abe/cpabe/tkn20"
+	"github.com/linckode/circl/internal/test"
+	"github.com/linckode/circl/xof"
 )
 
 func TestLongPlaintext(t *testing.T) {

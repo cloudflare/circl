@@ -15,7 +15,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/cloudflare/circl/sign/internal/dilithium/params"
+	"github.com/linckode/circl/sign/internal/dilithium/params"
 )
 
 type Mode struct {

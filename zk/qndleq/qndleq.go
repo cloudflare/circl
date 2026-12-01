@@ -28,7 +28,7 @@ import (
 	"io"
 	"math/big"
 
-	"github.com/cloudflare/circl/internal/sha3"
+	"github.com/linckode/circl/internal/sha3"
 )
 
 type Proof struct {

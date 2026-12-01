@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/cloudflare/circl/cipher/ascon"
-	"github.com/cloudflare/circl/internal/test"
+	"github.com/linckode/circl/cipher/ascon"
+	"github.com/linckode/circl/internal/test"
 )
 
 type vector struct {

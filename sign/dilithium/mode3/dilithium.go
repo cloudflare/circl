@@ -11,9 +11,9 @@ import (
 	"errors"
 	"io"
 
-	"github.com/cloudflare/circl/sign"
-	"github.com/cloudflare/circl/sign/dilithium/mode3/internal"
-	common "github.com/cloudflare/circl/sign/internal/dilithium"
+	"github.com/linckode/circl/sign"
+	"github.com/linckode/circl/sign/dilithium/mode3/internal"
+	common "github.com/linckode/circl/sign/internal/dilithium"
 )
 
 const (

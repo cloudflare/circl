@@ -5,10 +5,10 @@ import (
 	"errors"
 	"math/bits"
 
-	"github.com/cloudflare/circl/vdaf/prio3/arith/fp64"
-	"github.com/cloudflare/circl/vdaf/prio3/internal/cursor"
-	"github.com/cloudflare/circl/vdaf/prio3/internal/flp"
-	"github.com/cloudflare/circl/vdaf/prio3/internal/prio3"
+	"github.com/linckode/circl/vdaf/prio3/arith/fp64"
+	"github.com/linckode/circl/vdaf/prio3/internal/cursor"
+	"github.com/linckode/circl/vdaf/prio3/internal/flp"
+	"github.com/linckode/circl/vdaf/prio3/internal/prio3"
 )
 
 type (

@@ -4,9 +4,9 @@ import (
 	"encoding/hex"
 	"testing"
 
-	"github.com/cloudflare/circl/sign/schemes"
+	"github.com/linckode/circl/sign/schemes"
 
-	"github.com/cloudflare/circl/internal/sha3"
+	"github.com/linckode/circl/internal/sha3"
 )
 
 func hexHash(in []byte) string {

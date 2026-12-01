@@ -16,9 +16,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/cloudflare/circl/blindsign/blindrsa/internal/common"
-	"github.com/cloudflare/circl/blindsign/blindrsa/internal/keys"
-	"github.com/cloudflare/circl/internal/test"
+	"github.com/linckode/circl/blindsign/blindrsa/internal/common"
+	"github.com/linckode/circl/blindsign/blindrsa/internal/keys"
+	"github.com/linckode/circl/internal/test"
 )
 
 func loadPrivateKey() (*rsa.PrivateKey, error) {

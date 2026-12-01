@@ -5,8 +5,8 @@ import (
 	"flag"
 	"testing"
 
-	"github.com/cloudflare/circl/internal/test"
-	"github.com/cloudflare/circl/math/fp25519"
+	"github.com/linckode/circl/internal/test"
+	"github.com/linckode/circl/math/fp25519"
 )
 
 func randomPoint(P *pointR1) {

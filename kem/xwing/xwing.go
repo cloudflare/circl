@@ -10,10 +10,10 @@ import (
 	"errors"
 	"io"
 
-	"github.com/cloudflare/circl/dh/x25519"
-	"github.com/cloudflare/circl/internal/sha3"
-	"github.com/cloudflare/circl/kem"
-	"github.com/cloudflare/circl/kem/mlkem/mlkem768"
+	"github.com/linckode/circl/dh/x25519"
+	"github.com/linckode/circl/internal/sha3"
+	"github.com/linckode/circl/kem"
+	"github.com/linckode/circl/kem/mlkem/mlkem768"
 )
 
 // An X-Wing private key.

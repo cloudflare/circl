@@ -4,8 +4,8 @@ import (
 	"crypto/ecdh"
 	cryptoRand "crypto/rand"
 
-	"github.com/cloudflare/circl/kem"
-	"github.com/cloudflare/circl/xof"
+	"github.com/linckode/circl/kem"
+	"github.com/linckode/circl/xof"
 )
 
 type cPublicKey struct {

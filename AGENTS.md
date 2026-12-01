@@ -23,7 +23,7 @@ stability — the bar is **"correct and justified,"** not "frozen."
   require written justification (perf number or interop reason) and should
   stay inside `internal/`.
 - **Dependencies are allowlisted by `depguard`:** stdlib, `golang.org/x/*`,
-  `github.com/bwesterb/go-ristretto`, `github.com/cloudflare/circl`. New
+  `github.com/bwesterb/go-ristretto`, `github.com/linckode/circl`. New
   entries require human approval and a `depguard` update in the same PR.
 - **Randomness:** `crypto/rand` or an injected `io.Reader`. Never
   `math/rand` in crypto paths.

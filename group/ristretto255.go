@@ -8,8 +8,8 @@ import (
 	"math/big"
 
 	r255 "github.com/bwesterb/go-ristretto"
-	"github.com/cloudflare/circl/expander"
-	"github.com/cloudflare/circl/internal/conv"
+	"github.com/linckode/circl/expander"
+	"github.com/linckode/circl/internal/conv"
 	"golang.org/x/crypto/cryptobyte"
 )
 

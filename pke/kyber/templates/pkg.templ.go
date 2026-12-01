@@ -15,8 +15,8 @@ import (
 	cryptoRand "crypto/rand"
 	"io"
 
-	"github.com/cloudflare/circl/kem"
-	"github.com/cloudflare/circl/pke/kyber/{{.Pkg}}/internal"
+	"github.com/linckode/circl/kem"
+	"github.com/linckode/circl/pke/kyber/{{.Pkg}}/internal"
 )
 
 const (

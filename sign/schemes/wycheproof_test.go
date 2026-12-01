@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cloudflare/circl/internal/test"
-	"github.com/cloudflare/circl/sign"
+	"github.com/linckode/circl/internal/test"
+	"github.com/linckode/circl/sign"
 )
 
 const testDir = "testdata/wycheproof"

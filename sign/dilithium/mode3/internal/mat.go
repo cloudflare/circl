@@ -1,7 +1,7 @@
 package internal
 
 import (
-	common "github.com/cloudflare/circl/sign/internal/dilithium"
+	common "github.com/linckode/circl/sign/internal/dilithium"
 )
 
 // A k by l matrix of polynomials.
