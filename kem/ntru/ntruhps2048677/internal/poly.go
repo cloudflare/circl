@@ -69,32 +69,19 @@ func s3Mul(r, a, b *Poly) {
 // r2InvToRqInv lifts the inverse ai of a modulo (2, Phi_N) to an inverse
 // modulo (q, Phi_N) with four Newton iterations ai = ai*(2 - a*ai).
 func r2InvToRqInv(r, ai, a *Poly) {
-	var b, c, s Poly
+	var negA, c Poly
 
-	for i := range b {
-		b[i] = -a[i]
+	for i := range negA {
+		negA[i] = -a[i]
 	}
 	*r = *ai
 
-	// c = 2 - a*ai; s = ai*c
-	rqMul(&c, r, &b)
-	c[0] += 2
-	rqMul(&s, &c, r)
-
-	// c = 2 - a*s; r = s*c
-	rqMul(&c, &s, &b)
-	c[0] += 2
-	rqMul(r, &c, &s)
-
-	// c = 2 - a*r; s = r*c
-	rqMul(&c, r, &b)
-	c[0] += 2
-	rqMul(&s, &c, r)
-
-	// c = 2 - a*s; r = s*c
-	rqMul(&c, &s, &b)
-	c[0] += 2
-	rqMul(r, &c, &s)
+	for range 4 {
+		// c = 2 - a*r; r = r*c
+		rqMul(&c, r, &negA)
+		c[0] += 2
+		rqMul(r, &c, r)
+	}
 }
 
 // rqInv sets r to the inverse of a modulo (q, Phi_N).

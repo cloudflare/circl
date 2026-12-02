@@ -13,15 +13,22 @@ import (
 // the operands several times before falling back to schoolbook.
 const padP = (P + 31) / 32 * 32
 
-// mulZ sets fg to the exact product of f and g (each with P coefficients,
-// zero-padded to padP) and folds it modulo x^P - x - 1 into fg[:P].
-func mulZ(fg *[2 * padP]int32, f, g *[padP]int32) {
+// mulZ returns the exact product of f and g (P coefficients each) in
+// Z[x]/(x^P - x - 1). The reduced product is in the first P coefficients of
+// the result; the others are scratch.
+func mulZ[F int8 | int16](f *[P]F, g *[P]int8) (fg [2 * padP]int32) {
+	var a, b [padP]int32
 	var scratch [4 * padP]int32
-	polymul.Mul(fg[:], f[:], g[:], scratch[:])
+	for i := range P {
+		a[i] = int32(f[i])
+		b[i] = int32(g[i])
+	}
+	polymul.Mul(fg[:], a[:], b[:], scratch[:])
 	for i := 2*P - 2; i >= P; i-- {
 		fg[i-P] += fg[i]
 		fg[i-P+1] += fg[i]
 	}
+	return fg
 }
 
 // rqMultSmall sets h = f*g in Rq = Z_q[x]/(x^P - x - 1). h may alias f.
@@ -30,13 +37,7 @@ func mulZ(fg *[2 * padP]int32, f, g *[padP]int32) {
 // end: every coefficient is at most 3*P*Q12 < 2^31 in absolute value, so the
 // result equals the reference's step-by-step reduction.
 func rqMultSmall(h, f *[P]int16, g *[P]int8) {
-	var a, b [padP]int32
-	var fg [2 * padP]int32
-	for i := range P {
-		a[i] = int32(f[i])
-		b[i] = int32(g[i])
-	}
-	mulZ(&fg, &a, &b)
+	fg := mulZ(f, g)
 	for i := range P {
 		h[i] = fqFreeze(fg[i])
 	}
@@ -45,13 +46,7 @@ func rqMultSmall(h, f *[P]int16, g *[P]int8) {
 // r3Mult sets h = f*g in R3 = Z_3[x]/(x^P - x - 1). Coefficients of the
 // exact product are at most 3*P in absolute value before reduction.
 func r3Mult(h, f, g *[P]int8) {
-	var a, b [padP]int32
-	var fg [2 * padP]int32
-	for i := range P {
-		a[i] = int32(f[i])
-		b[i] = int32(g[i])
-	}
-	mulZ(&fg, &a, &b)
+	fg := mulZ(f, g)
 	for i := range P {
 		h[i] = f3Freeze(int16(fg[i]))
 	}

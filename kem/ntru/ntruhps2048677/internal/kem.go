@@ -8,6 +8,18 @@ import (
 	"github.com/cloudflare/circl/kem"
 )
 
+// Layout of a packed private key:
+//
+//	[0, fpOff)          f, ternary-encoded
+//	[fpOff, invhOff)    f^-1 in S3, ternary-encoded
+//	[invhOff, prfOff)   h^-1 in Sq
+//	[prfOff, end)       PRF key used for implicit rejection
+const (
+	fpOff   = PackTrinaryBytes
+	invhOff = 2 * PackTrinaryBytes
+	prfOff  = OwcpaSecretKeyBytes
+)
+
 // PublicKey is an NTRU public key.
 type PublicKey struct {
 	packed [PublicKeySize]byte
@@ -32,10 +44,10 @@ func NewKeyFromSeed(seed *[KeySeedSize]byte) (*PublicKey, *PrivateKey) {
 	f, fp, invh, h := owcpaKeypair((*[SampleFgBytes]byte)(seed[:SampleFgBytes]))
 
 	sk := new(PrivateKey)
-	s3ToBytes(sk.packed[:PackTrinaryBytes], &f)
-	s3ToBytes(sk.packed[PackTrinaryBytes:2*PackTrinaryBytes], &fp)
-	sqToBytes(sk.packed[2*PackTrinaryBytes:OwcpaSecretKeyBytes], &invh)
-	copy(sk.packed[OwcpaSecretKeyBytes:], seed[SampleFgBytes:])
+	s3ToBytes(sk.packed[:fpOff], &f)
+	s3ToBytes(sk.packed[fpOff:invhOff], &fp)
+	sqToBytes(sk.packed[invhOff:prfOff], &invh)
+	copy(sk.packed[prfOff:], seed[SampleFgBytes:])
 	sk.decode()
 
 	var packedPk [PublicKeySize]byte
@@ -108,7 +120,7 @@ func (pk *PublicKey) Pack(buf *[PublicKeySize]byte) {
 // them.
 func (pk *PublicKey) Unpack(buf *[PublicKeySize]byte) error {
 	// Public data: branching is fine.
-	if (LogQ*PackDeg)%8 != 0 && buf[PublicKeySize-1]>>((LogQ*PackDeg)%8) != 0 {
+	if paddingBits(buf) != 0 {
 		return kem.ErrPubKey
 	}
 	pk.unpack(buf)
@@ -161,68 +173,26 @@ func (sk *PrivateKey) Equal(other *PrivateKey) bool {
 // The PRF key is not checked. All checks run in constant time and are
 // combined into a single result. sk is left unchanged on error.
 func (sk *PrivateKey) Unpack(buf *[PrivateKeySize]byte) error {
-	// 1. Encoding checks. Decoding a malformed key below is harmless, so
-	// every check runs and the result is branched on only once, at the end.
-	bad := s3CheckBytes(buf[:PackTrinaryBytes]) |
-		s3CheckBytes(buf[PackTrinaryBytes:2*PackTrinaryBytes])
-	if (LogQ*PackDeg)%8 != 0 {
-		bad |= uint32(buf[OwcpaSecretKeyBytes-1] >> ((LogQ * PackDeg) % 8))
-	}
+	// Decoding a malformed key is harmless, so every check runs and the
+	// result is branched on only once, at the end.
+	bad := checkEncodings(buf)
 
-	// 2. Decode f, fp, invh and the PRF key.
 	var tmp PrivateKey
 	tmp.packed = *buf
 	tmp.decode()
 
-	// 3. Check that f*fp = 1 in S3, with f in S3 form.
-	var f3, p Poly
-	s3FromBytes(&f3, buf[:PackTrinaryBytes])
-	s3Mul(&p, &f3, &tmp.fp)
-	bad |= uint32(p[0] ^ 1)
-	for i := 1; i < N; i++ {
-		bad |= uint32(p[i])
-	}
+	// tmp.f is lifted to Zq, so decode the S3 form of f again.
+	var f3 Poly
+	s3FromBytes(&f3, buf[:fpOff])
+	bad |= checkS3Inverse(&f3, &tmp.fp)
 
-	// 4. Recompute the public key: h is the unique representative of
-	// invh^-1 mod (q, Phi_N) whose coefficients sum to zero, obtained by
-	// adding a multiple c of Phi_N = 1 + x + ... + x^(N-1).
-	var b, h Poly
-	rqInv(&b, &tmp.invh)
-	var sum uint16
-	for i := range N {
-		sum += b[i]
-	}
-	c := -sum * nInv()
-	for i := range N {
-		h[i] = b[i] + c
-	}
+	h := publicPolyFromInvh(&tmp.invh)
 	var packedPk [PublicKeySize]byte
 	rqSumZeroToBytes(packedPk[:], &h)
 	tmp.pk.unpack(&packedPk)
 
-	// 5. Check that h*invh = 1 mod (q, Phi_N).
-	sqMul(&p, &tmp.pk.h, &tmp.invh)
-	bad |= uint32(modQ(p[0]) ^ 1)
-	for i := 1; i < N; i++ {
-		bad |= uint32(modQ(p[i]))
-	}
-
-	// 6. Check that f belongs to h. Key generation sets h = 3*g'/f modulo
-	// (q, Phi_N), where g' = g (HPS) or (x-1)*g (HRSS) for a ternary g with
-	// g[N-1] = 0. As N is odd, Z_q[x]/(x^N - 1) is the product of
-	// Z_q[x]/(x - 1) and Z_q[x]/(Phi_N). Both f*h and 3*g' vanish at x = 1
-	// (h(1) = 0 by construction, HPS g has as many ones as minus ones), so
-	// f*h = 3*g' holds exactly in Z_q[x]/(x^N - 1). Its coefficients are
-	// thus in {0, +-3} (HPS) or {0, +-3, +-6} (HRSS) modulo q.
-	rqMul(&p, &tmp.pk.h, &tmp.f)
-	for i := range N {
-		c := modQ(p[i])
-		ok := ctEq(c, 0) | ctEq(c, 3) | ctEq(c, Q-3)
-		if !HPS {
-			ok |= ctEq(c, 6) | ctEq(c, Q-6)
-		}
-		bad |= ok ^ 1
-	}
+	bad |= checkSqInverse(&tmp.pk.h, &tmp.invh)
+	bad |= checkFMatchesH(&tmp.f, &tmp.pk.h)
 
 	if bad != 0 {
 		return kem.ErrPrivKey
@@ -233,11 +203,19 @@ func (sk *PrivateKey) Unpack(buf *[PrivateKeySize]byte) error {
 
 // decode sets the cached polynomials and PRF key of sk from sk.packed.
 func (sk *PrivateKey) decode() {
-	s3FromBytes(&sk.f, sk.packed[:PackTrinaryBytes])
+	s3FromBytes(&sk.f, sk.packed[:fpOff])
 	z3ToZq(&sk.f)
-	s3FromBytes(&sk.fp, sk.packed[PackTrinaryBytes:2*PackTrinaryBytes])
-	sqFromBytes(&sk.invh, sk.packed[2*PackTrinaryBytes:OwcpaSecretKeyBytes])
-	copy(sk.prf[:], sk.packed[OwcpaSecretKeyBytes:])
+	s3FromBytes(&sk.fp, sk.packed[fpOff:invhOff])
+	sqFromBytes(&sk.invh, sk.packed[invhOff:prfOff])
+	copy(sk.prf[:], sk.packed[prfOff:])
+}
+
+// checkEncodings returns 0 if the ternary polynomials and the packed h^-1 in
+// buf are canonically encoded, and a non-zero value otherwise.
+func checkEncodings(buf *[PrivateKeySize]byte) uint32 {
+	return s3CheckBytes(buf[:fpOff]) |
+		s3CheckBytes(buf[fpOff:invhOff]) |
+		paddingBits((*[PublicKeySize]byte)(buf[invhOff:prfOff]))
 }
 
 // s3CheckBytes returns 0 if msg (PackTrinaryBytes bytes) is a canonical
@@ -260,9 +238,72 @@ func s3CheckBytes(msg []byte) uint32 {
 	return bad
 }
 
-// ctEq returns 1 if a == b, and 0 otherwise, in constant time.
-func ctEq(a, b uint16) uint32 {
-	return (uint32(a^b) - 1) >> 31
+// checkS3Inverse returns 0 if f*fp = 1 in S3 = Z_3[x]/(Phi_N), and a
+// non-zero value otherwise. Both polynomials are in S3 form.
+func checkS3Inverse(f, fp *Poly) uint32 {
+	var p Poly
+	s3Mul(&p, f, fp)
+	return differsFromOne(&p, 0xffff)
+}
+
+// checkSqInverse returns 0 if h*invh = 1 modulo (q, Phi_N), and a non-zero
+// value otherwise.
+func checkSqInverse(h, invh *Poly) uint32 {
+	var p Poly
+	sqMul(&p, h, invh)
+	return differsFromOne(&p, Q-1)
+}
+
+// checkFMatchesH returns 0 if f belongs to h, and a non-zero value
+// otherwise; f is lifted to Zq.
+//
+// Key generation sets h = 3*g'/f modulo (q, Phi_N), where g' = g (HPS) or
+// (x-1)*g (HRSS) for a ternary g with g[N-1] = 0. As N is odd,
+// Z_q[x]/(x^N - 1) is the product of Z_q[x]/(x - 1) and Z_q[x]/(Phi_N). Both
+// f*h and 3*g' vanish at x = 1 (h(1) = 0 by construction, HPS g has as many
+// ones as minus ones), so f*h = 3*g' holds exactly in Z_q[x]/(x^N - 1). Its
+// coefficients are thus in {0, +-3} (HPS) or {0, +-3, +-6} (HRSS) modulo q.
+func checkFMatchesH(f, h *Poly) uint32 {
+	var p Poly
+	rqMul(&p, h, f)
+
+	var bad uint32
+	for i := range N {
+		c := modQ(p[i])
+		ok := ctEq(c, 0) | ctEq(c, 3) | ctEq(c, Q-3)
+		if !HPS {
+			ok |= ctEq(c, 6) | ctEq(c, Q-6)
+		}
+		bad |= ok ^ 1
+	}
+	return bad
+}
+
+// differsFromOne returns 0 if the coefficients of p, each ANDed with mask,
+// are those of the constant polynomial 1, and a non-zero value otherwise.
+func differsFromOne(p *Poly, mask uint16) uint32 {
+	bad := uint32((p[0] ^ 1) & mask)
+	for i := 1; i < N; i++ {
+		bad |= uint32(p[i] & mask)
+	}
+	return bad
+}
+
+// publicPolyFromInvh returns the public polynomial h from invh = h^-1 in Sq:
+// the unique representative of invh^-1 mod (q, Phi_N) whose coefficients sum
+// to zero, obtained by adding a multiple c of Phi_N = 1 + x + ... + x^(N-1).
+func publicPolyFromInvh(invh *Poly) (h Poly) {
+	var b Poly
+	rqInv(&b, invh)
+	var sum uint16
+	for i := range N {
+		sum += b[i]
+	}
+	c := -sum * nInv()
+	for i := range N {
+		h[i] = b[i] + c
+	}
+	return h
 }
 
 // nInv returns N^-1 modulo 2^16.

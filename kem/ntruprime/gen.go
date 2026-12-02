@@ -15,6 +15,8 @@ import (
 	"text/template"
 )
 
+// Instance holds the template inputs of one parameter set. Name is both the
+// name of the scheme and of its package.
 type Instance struct {
 	Name         string
 	LPR          bool
@@ -29,30 +31,31 @@ type Instance struct {
 	Tau3         int
 }
 
-func (m Instance) Pkg() string {
-	return m.Name
-}
-
 // size holds the parameters of one size from the reference params.h. RqBytes
 // is used by sntrup only, and the Tau constants by ntrulpr only.
 type size struct {
-	P, Q, RoundedBytes, RqBytes, WSntrup, WLPR, Tau0, Tau1, Tau2, Tau3 int
+	P, Q                   int
+	RoundedBytes           int
+	RqBytes                int
+	WSntrup, WLPR          int
+	Tau0, Tau1, Tau2, Tau3 int
 }
 
 var (
 	sizes = []size{
-		{653, 4621, 865, 994, 288, 252, 2175, 113, 2031, 290},
-		{761, 4591, 1007, 1158, 286, 250, 2156, 114, 2007, 287},
-		{857, 5167, 1152, 1322, 322, 281, 2433, 101, 2265, 324},
-		{953, 6343, 1317, 1505, 396, 345, 2997, 82, 2798, 400},
-		{1013, 7177, 1423, 1623, 448, 392, 3367, 73, 3143, 449},
-		{1277, 7879, 1815, 2067, 492, 429, 3724, 66, 3469, 496},
+		{P: 653, Q: 4621, RoundedBytes: 865, RqBytes: 994, WSntrup: 288, WLPR: 252, Tau0: 2175, Tau1: 113, Tau2: 2031, Tau3: 290},
+		{P: 761, Q: 4591, RoundedBytes: 1007, RqBytes: 1158, WSntrup: 286, WLPR: 250, Tau0: 2156, Tau1: 114, Tau2: 2007, Tau3: 287},
+		{P: 857, Q: 5167, RoundedBytes: 1152, RqBytes: 1322, WSntrup: 322, WLPR: 281, Tau0: 2433, Tau1: 101, Tau2: 2265, Tau3: 324},
+		{P: 953, Q: 6343, RoundedBytes: 1317, RqBytes: 1505, WSntrup: 396, WLPR: 345, Tau0: 2997, Tau1: 82, Tau2: 2798, Tau3: 400},
+		{P: 1013, Q: 7177, RoundedBytes: 1423, RqBytes: 1623, WSntrup: 448, WLPR: 392, Tau0: 3367, Tau1: 73, Tau2: 3143, Tau3: 449},
+		{P: 1277, Q: 7879, RoundedBytes: 1815, RqBytes: 2067, WSntrup: 492, WLPR: 429, Tau0: 3724, Tau1: 66, Tau2: 3469, Tau3: 496},
 	}
 	Instances       = instances()
 	Master          = "sntrup761"
 	TemplateWarning = "// Code generated from"
 )
 
+// instances returns the six sntrup followed by the six ntrulpr parameter sets.
 func instances() []Instance {
 	var ret []Instance
 	for _, lpr := range []bool{false, true} {
@@ -80,20 +83,14 @@ func instances() []Instance {
 }
 
 func main() {
-	for _, mode := range Instances {
-		err := os.MkdirAll(path.Join(mode.Pkg(), "internal"), 0o755)
-		if err != nil {
-			panic(err)
-		}
-	}
 	generatePackageFiles()
 	generateParamsFiles()
 	generateSourceFiles()
 }
 
-// executeTemplate runs the template on mode, formats the result, and strips
-// everything before the template warning.
-func executeTemplate(tl *template.Template, mode Instance) []byte {
+// Executes the template at templatePath for mode, formats the result and
+// writes it to outPath, dropping everything before the template warning.
+func generateFile(tl *template.Template, templatePath, outPath string, mode Instance) {
 	buf := new(bytes.Buffer)
 	err := tl.Execute(buf, mode)
 	if err != nil {
@@ -102,50 +99,52 @@ func executeTemplate(tl *template.Template, mode Instance) []byte {
 
 	code, err := format.Source(buf.Bytes())
 	if err != nil {
-		panic(fmt.Sprintf("error formatting code: %v", err))
+		panic(fmt.Sprintf("error formatting code from %s: %v", templatePath, err))
 	}
 
 	res := string(code)
 	offset := strings.Index(res, TemplateWarning)
 	if offset == -1 {
-		panic(fmt.Sprintf("Missing template warning in %s", tl.Name()))
+		panic("Missing template warning in " + templatePath)
 	}
-	return []byte(res[offset:])
+
+	err = os.MkdirAll(path.Dir(outPath), 0o755)
+	if err != nil {
+		panic(err)
+	}
+	err = os.WriteFile(outPath, []byte(res[offset:]), 0o644)
+	if err != nil {
+		panic(err)
+	}
 }
 
 // Generates instance/internal/params.go from templates/params.templ.go
 func generateParamsFiles() {
-	tl, err := template.ParseFiles("templates/params.templ.go")
+	const templatePath = "templates/params.templ.go"
+	tl, err := template.ParseFiles(templatePath)
 	if err != nil {
 		panic(err)
 	}
 
 	for _, mode := range Instances {
-		err = os.WriteFile(path.Join(mode.Pkg(), "internal", "params.go"),
-			executeTemplate(tl, mode), 0o644)
-		if err != nil {
-			panic(err)
-		}
+		generateFile(tl, templatePath, path.Join(mode.Name, "internal", "params.go"), mode)
 	}
 }
 
 // Generates instance/ntruprime.go from templates/pkg.templ.go
 func generatePackageFiles() {
-	tl, err := template.ParseFiles("templates/pkg.templ.go")
+	const templatePath = "templates/pkg.templ.go"
+	tl, err := template.ParseFiles(templatePath)
 	if err != nil {
 		panic(err)
 	}
 
 	for _, mode := range Instances {
-		err = os.WriteFile(path.Join(mode.Pkg(), "ntruprime.go"),
-			executeTemplate(tl, mode), 0o644)
-		if err != nil {
-			panic(err)
-		}
+		generateFile(tl, templatePath, path.Join(mode.Name, "ntruprime.go"), mode)
 	}
 }
 
-// Copies sntrup761 source files to other modes
+// Copies sntrup761 internal source files to other modes
 func generateSourceFiles() {
 	files := make(map[string][]byte)
 
@@ -154,7 +153,8 @@ func generateSourceFiles() {
 		return x == "params.go"
 	}
 
-	fs, err := os.ReadDir(path.Join(Master, "internal"))
+	masterDir := path.Join(Master, "internal")
+	fs, err := os.ReadDir(masterDir)
 	if err != nil {
 		panic(err)
 	}
@@ -166,7 +166,7 @@ func generateSourceFiles() {
 			// testdata (e.g. fuzz corpora) is never generated.
 			continue
 		}
-		files[name], err = os.ReadFile(path.Join(Master, "internal", name))
+		files[name], err = os.ReadFile(path.Join(masterDir, name))
 		if err != nil {
 			panic(err)
 		}
@@ -174,17 +174,23 @@ func generateSourceFiles() {
 
 	// Go over modes
 	for _, mode := range Instances {
-		if mode.Pkg() == Master {
+		if mode.Name == Master {
 			continue
 		}
 
-		fs, err = os.ReadDir(path.Join(mode.Pkg(), "internal"))
+		dir := path.Join(mode.Name, "internal")
+		err = os.MkdirAll(dir, 0o755)
+		if err != nil {
+			panic(err)
+		}
+
+		fs, err = os.ReadDir(dir)
 		if err != nil {
 			panic(err)
 		}
 		for _, f := range fs {
 			name := f.Name()
-			fn := path.Join(mode.Pkg(), "internal", name)
+			fn := path.Join(dir, name)
 			if ignored(name) {
 				continue
 			}
@@ -201,9 +207,7 @@ func generateSourceFiles() {
 				if err != nil {
 					panic(err)
 				}
-			}
-			if f.IsDir() {
-				panic(fmt.Sprintf("%s: is a directory", fn))
+				continue
 			}
 			if f.Type()&os.ModeSymlink != 0 {
 				fmt.Printf("Removing symlink: %s\n", fn)
@@ -214,7 +218,7 @@ func generateSourceFiles() {
 			}
 		}
 		for name, expected := range files {
-			fn := path.Join(mode.Pkg(), "internal", name)
+			fn := path.Join(dir, name)
 			expected = []byte(fmt.Sprintf(
 				"%s %s/internal/%s by gen.go\n\n%s",
 				TemplateWarning,

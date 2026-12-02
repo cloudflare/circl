@@ -4,7 +4,7 @@
 
 // Code generated from pkg.templ.go. DO NOT EDIT.
 
-// Package {{.Pkg}} implements the IND-CCA2 secure key encapsulation mechanism
+// Package {{.Name}} implements the IND-CCA2 secure key encapsulation mechanism
 // {{.Name}} ({{if .LPR}}NTRU LPRime{{else}}Streamlined NTRU Prime{{end}}) as submitted to round 3 of the NIST PQC
 // competition (https://ntruprime.cr.yp.to/nist/ntruprime-20201007.pdf).
 //
@@ -28,7 +28,7 @@
 // of encapsulation or decapsulation. Disabling hardware AES via
 // GODEBUG=cpu.aes=off has the same effect as lacking it.
 {{- end}}
-package {{.Pkg}}
+package {{.Name}}
 
 import (
 	cryptoRand "crypto/rand"
@@ -36,7 +36,7 @@ import (
 
 	"github.com/cloudflare/circl/internal/sha3"
 	"github.com/cloudflare/circl/kem"
-	"github.com/cloudflare/circl/kem/ntruprime/{{.Pkg}}/internal"
+	"github.com/cloudflare/circl/kem/ntruprime/{{.Name}}/internal"
 )
 
 const (

@@ -30,6 +30,18 @@ type PrivateKey struct {
 	pk     PublicKey
 }
 
+// Layout of a packed private key:
+//
+//	[0, pkOff)          secret polynomials: f (sntrup: then 1/g), small-encoded
+//	[pkOff, rhoOff)     public key
+//	[rhoOff, hashOff)   rho, the secret used for implicit rejection
+//	[hashOff, end)      Hash4(public key)
+const (
+	pkOff   = SecretKeysBytes
+	rhoOff  = pkOff + PublicKeySize
+	hashOff = rhoOff + InputsBytes
+)
+
 // hashPrefix sets out to the first 32 bytes of SHA-512(x). The caller has
 // already written the domain-separation prefix byte to x[0].
 func hashPrefix(out *[HashBytes]byte, x []byte) {
@@ -53,15 +65,22 @@ func hash3(out *[HashBytes]byte, rEnc *[InputsBytes]byte) {
 	hashPrefix(out, x[:])
 }
 
+// hashInputs sets out to the 32-byte string that represents rEnc in
+// HashConfirm and HashSession: rEnc itself for ntrulpr (InputsBytes ==
+// HashBytes) and Hash3(rEnc) for sntrup.
+func hashInputs(out *[HashBytes]byte, rEnc *[InputsBytes]byte) {
+	if LPR {
+		copy(out[:], rEnc[:])
+	} else {
+		hash3(out, rEnc)
+	}
+}
+
 // hashConfirm sets out = HashConfirm(rEnc, pk), where cache = Hash4(pk).
 func hashConfirm(out *[ConfirmBytes]byte, rEnc *[InputsBytes]byte, cache *[HashBytes]byte) {
 	var x [1 + 2*HashBytes]byte
 	x[0] = 2
-	if LPR {
-		copy(x[1:1+HashBytes], rEnc[:])
-	} else {
-		hash3((*[HashBytes]byte)(x[1:1+HashBytes]), rEnc)
-	}
+	hashInputs((*[HashBytes]byte)(x[1:1+HashBytes]), rEnc)
 	copy(x[1+HashBytes:], cache[:])
 	hashPrefix(out, x[:])
 }
@@ -70,11 +89,7 @@ func hashConfirm(out *[ConfirmBytes]byte, rEnc *[InputsBytes]byte, cache *[HashB
 func hashSession(out *[SharedKeySize]byte, b byte, rEnc *[InputsBytes]byte, ct *[CiphertextSize]byte) {
 	var x [1 + HashBytes + CiphertextSize]byte
 	x[0] = b
-	if LPR {
-		copy(x[1:1+HashBytes], rEnc[:])
-	} else {
-		hash3((*[HashBytes]byte)(x[1:1+HashBytes]), rEnc)
-	}
+	hashInputs((*[HashBytes]byte)(x[1:1+HashBytes]), rEnc)
 	copy(x[1+HashBytes:], ct[:])
 	hashPrefix(out, x[:])
 }
@@ -186,7 +201,7 @@ func keyGenSntrup(sk *[PrivateKeySize]byte, rand io.Reader) error {
 	rqRecip3(&finv, &f)
 	rqMultSmall(&h, &finv, &g)
 
-	rqEncode(sk[SecretKeysBytes:SecretKeysBytes+PublicKeySize], &h)
+	rqEncode(sk[pkOff:rhoOff], &h)
 	smallEncode(sk[:SmallBytes], &f)
 	smallEncode(sk[SmallBytes:2*SmallBytes], &ginv)
 	return finishKeyGen(sk, rand)
@@ -194,7 +209,7 @@ func keyGenSntrup(sk *[PrivateKeySize]byte, rand io.Reader) error {
 
 // keyGenLPR writes an NTRU LPRime private key to sk.
 func keyGenLPR(sk *[PrivateKeySize]byte, rand io.Reader) error {
-	pk := sk[SecretKeysBytes : SecretKeysBytes+PublicKeySize]
+	pk := sk[pkOff:rhoOff]
 	if _, err := io.ReadFull(rand, pk[:SeedsBytes]); err != nil {
 		return err
 	}
@@ -222,13 +237,12 @@ func keyGenLPR(sk *[PrivateKeySize]byte, rand io.Reader) error {
 // finishKeyGen reads rho into sk and appends Hash4 of the public key that is
 // already in sk.
 func finishKeyGen(sk *[PrivateKeySize]byte, rand io.Reader) error {
-	const rhoOff = SecretKeysBytes + PublicKeySize
-	if _, err := io.ReadFull(rand, sk[rhoOff:rhoOff+InputsBytes]); err != nil {
+	if _, err := io.ReadFull(rand, sk[rhoOff:hashOff]); err != nil {
 		return err
 	}
 	hash4(
-		(*[HashBytes]byte)(sk[rhoOff+InputsBytes:]),
-		(*[PublicKeySize]byte)(sk[SecretKeysBytes:rhoOff]),
+		(*[HashBytes]byte)(sk[hashOff:]),
+		(*[PublicKeySize]byte)(sk[pkOff:rhoOff]),
 	)
 	return nil
 }
@@ -371,9 +385,6 @@ func (pk *PublicKey) Unpack(buf *[PublicKeySize]byte) error {
 // kem.ErrPrivKey if a Small encoding in buf is not canonical, if the
 // embedded public key is invalid, or if the stored Hash4 does not match it.
 func (sk *PrivateKey) Unpack(buf *[PrivateKeySize]byte) error {
-	const rhoOff = SecretKeysBytes + PublicKeySize
-	const hashOff = rhoOff + InputsBytes
-
 	// Constant-time check of the Small encodings: no 2-bit field equals 3,
 	// and the unused high 6 bits of each last byte are zero.
 	var bad byte
@@ -386,7 +397,7 @@ func (sk *PrivateKey) Unpack(buf *[PrivateKeySize]byte) error {
 	}
 
 	var pk PublicKey
-	pkErr := pk.Unpack((*[PublicKeySize]byte)(buf[SecretKeysBytes:rhoOff]))
+	pkErr := pk.Unpack((*[PublicKeySize]byte)(buf[pkOff:rhoOff]))
 	hashEq := subtle.ConstantTimeCompare(buf[hashOff:], pk.cache[:])
 	if bad != 0 || pkErr != nil || hashEq != 1 {
 		return kem.ErrPrivKey

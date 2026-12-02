@@ -92,13 +92,11 @@ func GenerateKeyPair(rand io.Reader) (*PublicKey, *PrivateKey, error) {
 func (pk *PublicKey) EncapsulateTo(ct, ss []byte, seed []byte) {
 	if seed == nil {
 		seed = make([]byte, EncapsulationSeedSize)
-		if _, err := cryptoRand.Read(seed[:]); err != nil {
+		if _, err := cryptoRand.Read(seed); err != nil {
 			panic(err)
 		}
-	} else {
-		if len(seed) != EncapsulationSeedSize {
-			panic("seed must be of length EncapsulationSeedSize")
-		}
+	} else if len(seed) != EncapsulationSeedSize {
+		panic("seed must be of length EncapsulationSeedSize")
 	}
 
 	if len(ct) != CiphertextSize {
@@ -136,7 +134,7 @@ func (sk *PrivateKey) DecapsulateTo(ss, ct []byte) {
 	)
 }
 
-// Packs sk to buf.
+// Pack packs sk to buf.
 //
 // Panics if buf is not of size PrivateKeySize.
 func (sk *PrivateKey) Pack(buf []byte) {
@@ -146,7 +144,7 @@ func (sk *PrivateKey) Pack(buf []byte) {
 	(*internal.PrivateKey)(sk).Pack((*[PrivateKeySize]byte)(buf))
 }
 
-// Unpacks sk from buf.
+// Unpack unpacks sk from buf.
 //
 // Returns an error if buf is not of size PrivateKeySize, or the private key
 // is not canonically encoded or not consistent.
@@ -157,7 +155,7 @@ func (sk *PrivateKey) Unpack(buf []byte) error {
 	return (*internal.PrivateKey)(sk).Unpack((*[PrivateKeySize]byte)(buf))
 }
 
-// Packs pk to buf.
+// Pack packs pk to buf.
 //
 // Panics if buf is not of size PublicKeySize.
 func (pk *PublicKey) Pack(buf []byte) {
@@ -167,7 +165,7 @@ func (pk *PublicKey) Pack(buf []byte) {
 	(*internal.PublicKey)(pk).Pack((*[PublicKeySize]byte)(buf))
 }
 
-// Unpacks pk from buf.
+// Unpack unpacks pk from buf.
 //
 // Returns an error if buf is not of size PublicKeySize, or the public key
 // has non-zero padding bits.
@@ -246,7 +244,7 @@ func (*scheme) DeriveKeyPair(seed []byte) (kem.PublicKey, kem.PrivateKey) {
 	if len(seed) != KeySeedSize {
 		panic(kem.ErrSeedSize)
 	}
-	return NewKeyFromSeed(seed[:])
+	return NewKeyFromSeed(seed)
 }
 
 func (*scheme) Encapsulate(pk kem.PublicKey) (ct, ss []byte, err error) {

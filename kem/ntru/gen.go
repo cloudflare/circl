@@ -163,9 +163,6 @@ func generateSourceFiles() {
 				}
 				continue
 			}
-			if f.IsDir() {
-				panic(fmt.Sprintf("%s: is a directory", fn))
-			}
 			if f.Type()&os.ModeSymlink != 0 {
 				fmt.Printf("Removing symlink: %s\n", fn)
 				err = os.Remove(fn)

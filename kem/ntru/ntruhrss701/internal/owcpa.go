@@ -2,17 +2,34 @@
 
 package internal
 
+// nonZero returns 1 if x != 0 and 0 otherwise, in constant time.
+func nonZero(x uint32) uint32 {
+	return (x | -x) >> 31
+}
+
+// ctEq returns 1 if a == b and 0 otherwise, in constant time.
+func ctEq(a, b uint16) uint32 {
+	return 1 ^ nonZero(uint32(a^b))
+}
+
+// A packed public key or ciphertext is LogQ*PackDeg bits long, which does not
+// fill the final byte for some parameter sets. padMask selects the unused
+// high bits of that byte.
+const (
+	usedBitsOfLastByte = (LogQ*PackDeg-1)%8 + 1
+	padMask            = (0xff << usedBitsOfLastByte) & 0xff
+)
+
+// paddingBits returns the unused high bits of the final byte of the packed
+// polynomial in buf: 0 if buf is canonically encoded.
+func paddingBits(buf *[PublicKeySize]byte) uint32 {
+	return uint32(buf[PublicKeySize-1] & padMask)
+}
+
 // owcpaCheckCiphertext returns 0 if the unused bits of the final byte of ct
 // are zero, and 1 otherwise.
 func owcpaCheckCiphertext(ct *[CiphertextSize]byte) int {
-	// A ciphertext is log2(q)*(n-1) bits packed into bytes.
-	// Check that any unused bits of the final byte are zero.
-	t := uint16(ct[CiphertextSize-1])
-	t &= 0xff << (8 - (7 & (LogQ * PackDeg)))
-
-	// We have 0 <= t < 256.
-	// Return 0 on success (t=0), 1 on failure.
-	return int(1 & ((^t + 1) >> 15))
+	return int(nonZero(paddingBits(ct)))
 }
 
 // owcpaCheckR returns 0 if r has coefficients in {0, 1, q-1} (modulo q) and
@@ -32,9 +49,8 @@ func owcpaCheckR(r *Poly) int {
 	// Coefficient N-1 must be zero.
 	t |= uint32(r[N-1])
 
-	// We have 0 <= t < 2^16.
 	// Return 0 on success (t=0), 1 on failure.
-	return int(1 & ((^t + 1) >> 31))
+	return int(nonZero(t))
 }
 
 // owcpaCheckM returns 0 if m (with coefficients in {0, 1, 2}) lies in the
@@ -54,9 +70,8 @@ func owcpaCheckM(m *Poly) int {
 	// 0 if (1) and (2) hold
 	t |= uint32(ms ^ Weight)
 
-	// We have 0 <= t < 2^16.
 	// Return 0 on success (t=0), 1 on failure.
-	return int(1 & ((^t + 1) >> 31))
+	return int(nonZero(t))
 }
 
 // owcpaKeypair generates an OW-CPA key pair from seed. It returns f and
