@@ -382,35 +382,96 @@ func (pk *PublicKey) Unpack(buf *[PublicKeySize]byte) error {
 }
 
 // Unpack sets sk to the private key encoded in buf. It returns
-// kem.ErrPrivKey if a Small encoding in buf is not canonical, if the
-// embedded public key is invalid, or if the stored Hash4 does not match it.
+// kem.ErrPrivKey unless all of the following hold:
+//   - the Small encodings in buf are canonical: no 2-bit field equals 3, and
+//     the unused high 6 bits of each last byte are zero;
+//   - the embedded public key is canonical and the stored Hash4 matches it;
+//   - the secret short polynomial (sntrup: f; ntrulpr: a) has weight W; and
+//   - the secret polynomials match the public key: for sntrup, g = 3*f*h in
+//     Rq is small and g*(1/g) = 1 in R3 for the stored 1/g; for ntrulpr,
+//     Round(G*a) is the embedded A, where G = Generator(S).
+//
+// rho is not checked. The reference implementation performs none of these
+// checks. All of them run in constant time and are combined into a single
+// result. sk is left unchanged on error.
 func (sk *PrivateKey) Unpack(buf *[PrivateKeySize]byte) error {
 	// Constant-time check of the Small encodings: no 2-bit field equals 3,
 	// and the unused high 6 bits of each last byte are zero.
-	var bad byte
+	var enc byte
 	for k := 0; k < SecretKeysBytes; k += SmallBytes {
 		s := buf[k : k+SmallBytes]
 		for _, x := range s {
-			bad |= x & (x >> 1) & 0x55
+			enc |= x & (x >> 1) & 0x55
 		}
-		bad |= s[SmallBytes-1] &^ 3
+		enc |= s[SmallBytes-1] &^ 3
 	}
+	bad := int16NonzeroMask(int16(enc))
 
 	var pk PublicKey
 	pkErr := pk.Unpack((*[PublicKeySize]byte)(buf[pkOff:rhoOff]))
-	hashEq := subtle.ConstantTimeCompare(buf[hashOff:], pk.cache[:])
-	if bad != 0 || pkErr != nil || hashEq != 1 {
+	bad |= int32(subtle.ConstantTimeCompare(buf[hashOff:], pk.cache[:]) - 1)
+
+	// Decoding a malformed key is harmless: the digit 3 decodes to the
+	// coefficient 2, and the exact products in mulZ stay far below 2^31.
+	var f, ginv [P]int8
+	smallDecode(&f, buf[:SmallBytes])
+	bad |= weightwMask(&f)
+	if LPR {
+		bad |= lprKeyMismatch(&pk, &f)
+	} else {
+		smallDecode(&ginv, buf[SmallBytes:2*SmallBytes])
+		bad |= sntrupKeyMismatch(&pk.poly, &f, &ginv)
+	}
+
+	if bad != 0 || pkErr != nil {
 		return kem.ErrPrivKey
 	}
 
 	sk.packed = *buf
-	smallDecode(&sk.f, buf[:SmallBytes])
-	if !LPR {
-		smallDecode(&sk.ginv, buf[SmallBytes:2*SmallBytes])
-	}
+	sk.f = f
+	sk.ginv = ginv
 	copy(sk.rho[:], buf[rhoOff:hashOff])
 	sk.pk = pk
 	return nil
+}
+
+// sntrupKeyMismatch returns 0 if g = 3*f*h in Rq has coefficients in
+// {-1, 0, 1} and g*ginv = 1 in R3, and -1 otherwise, in constant time.
+// Since h = g/(3*f) for a genuine key, this recovers its g, and the R3
+// product checks that ginv is the inverse of that g.
+func sntrupKeyMismatch(h *[P]int16, f, ginv *[P]int8) int32 {
+	var g16 [P]int16
+	rqMultSmall(&g16, h, f)
+	rqMult3(&g16, &g16)
+
+	// g16[i] is in [-Q12, Q12]; it equals its reduction modulo 3 into
+	// {-1, 0, 1} exactly when it is small.
+	var g [P]int8
+	var diff int16
+	for i := range P {
+		g[i] = f3Freeze(g16[i])
+		diff |= g16[i] - int16(g[i])
+	}
+
+	var one [P]int8
+	r3Mult(&one, &g, ginv)
+	diff |= int16(one[0] - 1)
+	for i := 1; i < P; i++ {
+		diff |= int16(one[i])
+	}
+	return int16NonzeroMask(diff)
+}
+
+// lprKeyMismatch returns 0 if the Rounded encoding of Round(G*a) in Rq,
+// where G = Generator(S), equals the one embedded in pk, and -1 otherwise,
+// in constant time.
+func lprKeyMismatch(pk *PublicKey, a *[P]int8) int32 {
+	var A [P]int16
+	rqMultSmall(&A, &pk.gen, a)
+	round(&A, &A)
+	var enc [RoundedBytes]byte
+	roundedEncode(enc[:], &A)
+	return int32(subtle.ConstantTimeCompare(enc[:], pk.packed[SeedsBytes:]) - 1)
 }
 
 // Pack writes the encoding of pk to buf.

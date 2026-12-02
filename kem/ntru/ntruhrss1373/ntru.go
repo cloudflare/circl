@@ -193,15 +193,20 @@ func (*scheme) SharedKeySize() int         { return SharedKeySize }
 func (*scheme) CiphertextSize() int        { return CiphertextSize }
 func (*scheme) EncapsulationSeedSize() int { return EncapsulationSeedSize }
 
+// Scheme returns the KEM scheme of the private key.
 func (sk *PrivateKey) Scheme() kem.Scheme { return sch }
-func (pk *PublicKey) Scheme() kem.Scheme  { return sch }
 
+// Scheme returns the KEM scheme of the public key.
+func (pk *PublicKey) Scheme() kem.Scheme { return sch }
+
+// MarshalBinary returns the packed private key.
 func (sk *PrivateKey) MarshalBinary() ([]byte, error) {
 	var ret [PrivateKeySize]byte
 	sk.Pack(ret[:])
 	return ret[:], nil
 }
 
+// Equal reports whether sk and other are the same private key.
 func (sk *PrivateKey) Equal(other kem.PrivateKey) bool {
 	oth, ok := other.(*PrivateKey)
 	if !ok {
@@ -210,6 +215,7 @@ func (sk *PrivateKey) Equal(other kem.PrivateKey) bool {
 	return (*internal.PrivateKey)(sk).Equal((*internal.PrivateKey)(oth))
 }
 
+// Equal reports whether pk and other are the same public key.
 func (pk *PublicKey) Equal(other kem.PublicKey) bool {
 	oth, ok := other.(*PublicKey)
 	if !ok {
@@ -218,10 +224,12 @@ func (pk *PublicKey) Equal(other kem.PublicKey) bool {
 	return (*internal.PublicKey)(pk).Equal((*internal.PublicKey)(oth))
 }
 
+// Public returns the public key corresponding to sk.
 func (sk *PrivateKey) Public() kem.PublicKey {
 	return (*PublicKey)((*internal.PrivateKey)(sk).Public())
 }
 
+// MarshalBinary returns the packed public key.
 func (pk *PublicKey) MarshalBinary() ([]byte, error) {
 	var ret [PublicKeySize]byte
 	pk.Pack(ret[:])

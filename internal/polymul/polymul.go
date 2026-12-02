@@ -16,7 +16,9 @@ package polymul
 // must guarantee that bound.
 //
 // Requires len(a) == len(b) == n, len(r) == 2n and len(scratch) >= 4n; r
-// must not overlap a, b or scratch.
+// must not overlap a, b or scratch, and scratch must not overlap a or b,
+// since Mul writes to scratch before it has finished reading them. a and b
+// may be the same slice.
 func Mul[T uint16 | int32](r, a, b, scratch []T) {
 	n := len(a)
 	if len(b) != n || len(r) != 2*n || len(scratch) < 4*n {

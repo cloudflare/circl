@@ -21,10 +21,28 @@
 // the NTRU Prime specification, so other implementations derive different
 // keys from the same seed.
 //
+// Streamlined NTRU Prime key generation, like the reference, draws
+// candidates for g until one is invertible modulo 3, so its running time
+// depends on the seed (or, for GenerateKeyPair, on the randomness). The
+// timing reveals only how many candidates were discarded: the key is
+// computed from later randomness, independent of them. NTRU LPRime key
+// generation has no such loop.
+//
 // EncapsulateDeterministically and EncapsulateTo take the encapsulation
 // randomness directly. For sntrup it is 4*p bytes, read as p little-endian
 // uint32 words that are fed to Short_fromlist. For ntrulpr it is the 32-byte
 // encoding of the 256-bit input.
+//
+// # Private key validation
+//
+// Unpacking a private key is stricter than the reference implementation,
+// which accepts any private key. It is rejected with kem.ErrPrivKey unless
+// its Small encodings are canonical, the embedded public key is canonical
+// and matches the stored hash of it, the secret short polynomial has weight
+// w, and the secret polynomials match the public key. For sntrup, g = 3*f*h
+// must have coefficients in {-1, 0, 1} and the stored 1/g must be its
+// inverse modulo 3. For ntrulpr, Round(G*a) must equal the public A. The
+// implicit-rejection secret rho is not checked.
 //
 // # Timing caveat for ntrulpr
 //

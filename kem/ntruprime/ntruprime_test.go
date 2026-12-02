@@ -152,6 +152,42 @@ type skMutation struct {
 	mutate func(b []byte)
 }
 
+// smallDigit returns the 2-bit digit (coefficient + 1) of coefficient i in
+// the Small encoding s.
+func smallDigit(s []byte, i int) byte {
+	return (s[i/4] >> (2 * (i % 4))) & 3
+}
+
+// setSmallDigit sets the 2-bit digit of coefficient i in the Small encoding
+// s to d.
+func setSmallDigit(s []byte, i int, d byte) {
+	sh := 2 * (i % 4)
+	s[i/4] = s[i/4]&^(3<<sh) | d<<sh
+}
+
+// negateSmall negates the p coefficients in the Small encoding s. A
+// canonical encoding stays canonical and the weight is unchanged.
+func negateSmall(s []byte, p int) {
+	for i := range p {
+		setSmallDigit(s, i, 2-smallDigit(s, i))
+	}
+}
+
+// swapSmall swaps coefficient 0 of the Small encoding s with the first
+// coefficient that differs from it. A canonical encoding stays canonical
+// and the weight is unchanged.
+func swapSmall(s []byte, p int) {
+	d0 := smallDigit(s, 0)
+	for i := 1; i < p; i++ {
+		if di := smallDigit(s, i); di != d0 {
+			setSmallDigit(s, 0, di)
+			setSmallDigit(s, i, d0)
+			return
+		}
+	}
+	panic("constant Small polynomial")
+}
+
 // privateKeyMutations returns invalid modifications of a valid private key
 // of the set with degree p, each of which Unpack must reject.
 func privateKeyMutations(p, pkSize int, lpr bool) []skMutation {
@@ -160,6 +196,7 @@ func privateKeyMutations(p, pkSize int, lpr bool) []skMutation {
 	if lpr {
 		pkOff = smallBytes
 	}
+	secret := func(b []byte) []byte { return b[:smallBytes] }
 	ms := []skMutation{
 		{"flipped byte in Hash4(pk)", func(b []byte) { b[len(b)-16] ^= 0xff }},
 		{"2-bit field equal to 3", func(b []byte) { b[0] = 0xff }},
@@ -181,9 +218,26 @@ func privateKeyMutations(p, pkSize int, lpr bool) []skMutation {
 			pk[pkSize-1] = 0xff
 			copy(b[len(b)-32:], hashPrefix(4, pk))
 		}},
+		// The following keep every encoding canonical and the public key
+		// and its Hash4 intact; only the consistency checks reject them.
+		{"f replaced by the zero polynomial", func(b []byte) {
+			for i := range p {
+				setSmallDigit(secret(b), i, 1)
+			}
+		}},
+		// Weight W is kept. For sntrup, 3*f*h is then not small.
+		{"two coefficients of f swapped", func(b []byte) { swapSmall(secret(b), p) }},
+		// Weight W is kept. For sntrup, 3*f*h = -g is small, so only the
+		// check of 1/g in R3 rejects it.
+		{"f negated", func(b []byte) { negateSmall(secret(b), p) }},
 	}
 	if !lpr {
-		ms = append(ms, skMutation{"2-bit field of 1/g equal to 3", func(b []byte) { b[smallBytes] = 0xff }})
+		ginv := func(b []byte) []byte { return b[smallBytes:pkOff] }
+		ms = append(ms,
+			skMutation{"2-bit field of 1/g equal to 3", func(b []byte) { b[smallBytes] = 0xff }},
+			skMutation{"1/g negated", func(b []byte) { negateSmall(ginv(b), p) }},
+			skMutation{"two coefficients of 1/g swapped", func(b []byte) { swapSmall(ginv(b), p) }},
+		)
 	}
 	return ms
 }

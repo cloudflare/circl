@@ -917,8 +917,8 @@ func FuzzZDecrypt(f *testing.F) {
 
 // FuzzKeyUnpack checks that PublicKey.Unpack and PrivateKey.Unpack never
 // panic, return only kem.ErrPubKey and kem.ErrPrivKey, and that an
-// accepted private key embeds a valid public key and decapsulates to
-// either the encapsulated or the rejection key.
+// accepted private key embeds a valid public key and decapsulates honest
+// ciphertexts to the encapsulated key.
 func FuzzKeyUnpack(f *testing.F) {
 	_, sk := testKeys()
 	var honest [PrivateKeySize]byte
@@ -980,13 +980,14 @@ func FuzzKeyUnpack(f *testing.F) {
 		if packed != buf {
 			t.Fatal("Pack(Unpack(buf)) != buf")
 		}
-		// Decapsulation is total: honest or rejected, never a third key.
+		// An accepted key matches its public key, and NTRU Prime has no
+		// decryption failures: honest ciphertexts always decapsulate.
 		var ct [CiphertextSize]byte
 		var ss, ss2 [SharedKeySize]byte
 		sk2.pk.EncapsulateTo(&ct, &ss, (*[EncapsulationSeedSize]byte)(shake(b, EncapsulationSeedSize)))
 		sk2.DecapsulateTo(&ss2, &ct)
-		if ss2 != ss && ss2 != rejectionKey(&sk2, &ct) {
-			t.Fatal("decapsulation returned neither the encapsulated nor the rejection key")
+		if ss2 != ss {
+			t.Fatal("accepted private key does not decapsulate an honest ciphertext")
 		}
 	})
 }
