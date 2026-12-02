@@ -1,0 +1,428 @@
+package internal
+
+import (
+	"bytes"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/sha512"
+	"crypto/subtle"
+	"io"
+
+	"github.com/cloudflare/circl/kem"
+)
+
+// PublicKey is an NTRU Prime public key together with its decoded form.
+type PublicKey struct {
+	packed [PublicKeySize]byte
+	poly   [P]int16        // sntrup: h; ntrulpr: A
+	gen    [P]int16        // ntrulpr only: Generator(S)
+	cache  [HashBytes]byte // Hash4(packed)
+}
+
+// PrivateKey is an NTRU Prime private key together with its decoded form.
+type PrivateKey struct {
+	packed [PrivateKeySize]byte
+	f      [P]int8 // sntrup: f; ntrulpr: a
+	ginv   [P]int8 // sntrup only: 1/g in R3
+	rho    [InputsBytes]byte
+	pk     PublicKey
+}
+
+// hashPrefix sets out to the first 32 bytes of SHA-512(x). The caller has
+// already written the domain-separation prefix byte to x[0].
+func hashPrefix(out *[HashBytes]byte, x []byte) {
+	h := sha512.Sum512(x)
+	copy(out[:], h[:HashBytes])
+}
+
+// hash4 sets out = Hash4(pk).
+func hash4(out *[HashBytes]byte, pk *[PublicKeySize]byte) {
+	var x [1 + PublicKeySize]byte
+	x[0] = 4
+	copy(x[1:], pk[:])
+	hashPrefix(out, x[:])
+}
+
+// hash3 sets out = Hash3(rEnc). Used by sntrup only.
+func hash3(out *[HashBytes]byte, rEnc *[InputsBytes]byte) {
+	var x [1 + InputsBytes]byte
+	x[0] = 3
+	copy(x[1:], rEnc[:])
+	hashPrefix(out, x[:])
+}
+
+// hashConfirm sets out = HashConfirm(rEnc, pk), where cache = Hash4(pk).
+func hashConfirm(out *[ConfirmBytes]byte, rEnc *[InputsBytes]byte, cache *[HashBytes]byte) {
+	var x [1 + 2*HashBytes]byte
+	x[0] = 2
+	if LPR {
+		copy(x[1:1+HashBytes], rEnc[:])
+	} else {
+		hash3((*[HashBytes]byte)(x[1:1+HashBytes]), rEnc)
+	}
+	copy(x[1+HashBytes:], cache[:])
+	hashPrefix(out, x[:])
+}
+
+// hashSession sets out = HashSession(b, rEnc, ct).
+func hashSession(out *[SharedKeySize]byte, b byte, rEnc *[InputsBytes]byte, ct *[CiphertextSize]byte) {
+	var x [1 + HashBytes + CiphertextSize]byte
+	x[0] = b
+	if LPR {
+		copy(x[1:1+HashBytes], rEnc[:])
+	} else {
+		hash3((*[HashBytes]byte)(x[1:1+HashBytes]), rEnc)
+	}
+	copy(x[1+HashBytes:], ct[:])
+	hashPrefix(out, x[:])
+}
+
+// expand sets L to the P little-endian words of the AES-256-CTR keystream
+// for key k and an all-zero nonce. Used by ntrulpr only.
+//
+// crypto/aes is constant-time only with hardware AES; see the package
+// documentation of github.com/cloudflare/circl/kem/ntruprime.
+func expand(L *[P]uint32, k *[32]byte) {
+	block, err := aes.NewCipher(k[:])
+	if err != nil {
+		panic(err) // unreachable: k is a valid AES-256 key
+	}
+	var nonce [aes.BlockSize]byte // all-zero nonce, as specified
+	var buf [4 * P]byte
+	cipher.NewCTR(block, nonce[:]).XORKeyStream(buf[:], buf[:]) //nolint:gosec // G407: the fixed nonce is part of the spec
+	wordsFromBytes(L, buf[:])
+}
+
+// generator sets G = Generator(k). Used by ntrulpr only; k is public.
+func generator(G *[P]int16, k *[SeedsBytes]byte) {
+	var L [P]uint32
+	expand(&L, k)
+	for i := range P {
+		G[i] = int16(uint32ModUint14(L[i], Q)) - Q12
+	}
+}
+
+// hashShort sets out = HashShort(r). Used by ntrulpr only.
+func hashShort(out, r *[P]int8) {
+	var x [1 + InputsBytes]byte
+	x[0] = 5
+	inputsEncode((*[InputsBytes]byte)(x[1:]), r)
+	var h [HashBytes]byte
+	hashPrefix(&h, x[:])
+	var L [P]uint32
+	expand(&L, &h)
+	shortFromList(out, &L)
+}
+
+// top returns Top(C). Used by ntrulpr only.
+func top(C int16) int8 {
+	return int8((Tau1*(int32(C)+Tau0) + 16384) >> 15)
+}
+
+// right returns Right(T). Used by ntrulpr only.
+func right(T int8) int16 {
+	return fqFreeze(Tau3*int32(T) - Tau2)
+}
+
+// GenerateKeyPair generates a key pair using randomness from rand.
+//
+// The reads from rand follow the reference randombytes calls, except that
+// each run of P urandom32 calls is a single read of 4*P bytes:
+//   - sntrup: 4*P bytes per candidate g until one is invertible in R3,
+//     then 4*P bytes for f, then InputsBytes bytes for rho.
+//   - ntrulpr: 32 bytes for the seed S, then 4*P bytes for a, then 32 bytes
+//     for rho.
+//
+// Errors from io.ReadFull(rand, …) are returned unchanged.
+func GenerateKeyPair(rand io.Reader) (*PublicKey, *PrivateKey, error) {
+	var packed [PrivateKeySize]byte
+	var err error
+	if LPR {
+		err = keyGenLPR(&packed, rand)
+	} else {
+		err = keyGenSntrup(&packed, rand)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+
+	sk := new(PrivateKey)
+	if err = sk.Unpack(&packed); err != nil {
+		return nil, nil, err
+	}
+	pk := new(PublicKey)
+	*pk = sk.pk
+	return pk, sk, nil
+}
+
+// keyGenSntrup writes a Streamlined NTRU Prime private key to sk.
+func keyGenSntrup(sk *[PrivateKeySize]byte, rand io.Reader) error {
+	var buf [4 * P]byte
+	var L [P]uint32
+	var g, ginv, f [P]int8
+
+	for {
+		if _, err := io.ReadFull(rand, buf[:]); err != nil {
+			return err
+		}
+		wordsFromBytes(&L, buf[:])
+		smallFromWords(&g, &L)
+		// Rejection sampling as in the reference: the branch only reveals
+		// whether a discarded candidate was invertible.
+		if r3Recip(&ginv, &g) == 0 {
+			break
+		}
+	}
+
+	if _, err := io.ReadFull(rand, buf[:]); err != nil {
+		return err
+	}
+	wordsFromBytes(&L, buf[:])
+	shortFromList(&f, &L)
+
+	var finv, h [P]int16
+	rqRecip3(&finv, &f)
+	rqMultSmall(&h, &finv, &g)
+
+	rqEncode(sk[SecretKeysBytes:SecretKeysBytes+PublicKeySize], &h)
+	smallEncode(sk[:SmallBytes], &f)
+	smallEncode(sk[SmallBytes:2*SmallBytes], &ginv)
+	return finishKeyGen(sk, rand)
+}
+
+// keyGenLPR writes an NTRU LPRime private key to sk.
+func keyGenLPR(sk *[PrivateKeySize]byte, rand io.Reader) error {
+	pk := sk[SecretKeysBytes : SecretKeysBytes+PublicKeySize]
+	if _, err := io.ReadFull(rand, pk[:SeedsBytes]); err != nil {
+		return err
+	}
+	var G [P]int16
+	generator(&G, (*[SeedsBytes]byte)(pk[:SeedsBytes]))
+
+	var buf [4 * P]byte
+	if _, err := io.ReadFull(rand, buf[:]); err != nil {
+		return err
+	}
+	var L [P]uint32
+	var a [P]int8
+	wordsFromBytes(&L, buf[:])
+	shortFromList(&a, &L)
+
+	var A [P]int16
+	rqMultSmall(&A, &G, &a)
+	round(&A, &A)
+
+	roundedEncode(pk[SeedsBytes:], &A)
+	smallEncode(sk[:SmallBytes], &a)
+	return finishKeyGen(sk, rand)
+}
+
+// finishKeyGen reads rho into sk and appends Hash4 of the public key that is
+// already in sk.
+func finishKeyGen(sk *[PrivateKeySize]byte, rand io.Reader) error {
+	const rhoOff = SecretKeysBytes + PublicKeySize
+	if _, err := io.ReadFull(rand, sk[rhoOff:rhoOff+InputsBytes]); err != nil {
+		return err
+	}
+	hash4(
+		(*[HashBytes]byte)(sk[rhoOff+InputsBytes:]),
+		(*[PublicKeySize]byte)(sk[SecretKeysBytes:rhoOff]),
+	)
+	return nil
+}
+
+// zEncrypt writes ZEncrypt(r, pk), the first CiphertextsBytes bytes of a
+// ciphertext, to c.
+func (pk *PublicKey) zEncrypt(c []byte, r *[P]int8) {
+	if LPR {
+		var b [P]int8
+		hashShort(&b, r)
+
+		var B, bA [P]int16
+		rqMultSmall(&B, &pk.gen, &b)
+		round(&B, &B)
+		rqMultSmall(&bA, &pk.poly, &b)
+
+		var T [I]int8
+		for i := range I {
+			T[i] = top(fqFreeze(int32(bA[i]) + int32(r[i])*Q12))
+		}
+
+		roundedEncode(c, &B)
+		topEncode(c[RoundedBytes:], &T)
+	} else {
+		var hr [P]int16
+		rqMultSmall(&hr, &pk.poly, r)
+		round(&hr, &hr)
+		roundedEncode(c, &hr)
+	}
+}
+
+// zDecrypt sets r = ZDecrypt(c, sk).
+func (sk *PrivateKey) zDecrypt(r *[P]int8, c *[CiphertextSize]byte) {
+	var B [P]int16
+	roundedDecode(&B, c[:])
+
+	if LPR {
+		var T [I]int8
+		topDecode(&T, c[RoundedBytes:])
+
+		var aB [P]int16
+		rqMultSmall(&aB, &B, &sk.f)
+		for i := range I {
+			x := fqFreeze(int32(right(T[i])) - int32(aB[i]) + 4*W + 1)
+			r[i] = int8(-int16NegativeMask(x))
+		}
+	} else {
+		var cf [P]int16
+		rqMultSmall(&cf, &B, &sk.f)
+		rqMult3(&cf, &cf)
+
+		var e, ev [P]int8
+		r3FromRq(&e, &cf)
+		r3Mult(&ev, &e, &sk.ginv)
+
+		mask := int8(weightwMask(&ev)) // 0 if weight W, else -1
+		for i := range W {
+			r[i] = ((ev[i] ^ 1) &^ mask) ^ 1
+		}
+		for i := W; i < P; i++ {
+			r[i] = ev[i] &^ mask
+		}
+	}
+}
+
+// hide sets c, rEnc = Hide(r, pk).
+func (pk *PublicKey) hide(c *[CiphertextSize]byte, rEnc *[InputsBytes]byte, r *[P]int8) {
+	inputsEncode(rEnc, r)
+	pk.zEncrypt(c[:CiphertextsBytes], r)
+	hashConfirm((*[ConfirmBytes]byte)(c[CiphertextsBytes:]), rEnc, &pk.cache)
+}
+
+// EncapsulateTo writes a ciphertext to ct and the shared key it encapsulates
+// for pk to ss, using seed as the encapsulation randomness: for sntrup, P
+// little-endian uint32 words fed to Short_fromlist; for ntrulpr, the 32-byte
+// Inputs string (bit i of the input is bit i%8 of byte i/8).
+func (pk *PublicKey) EncapsulateTo(ct *[CiphertextSize]byte, ss *[SharedKeySize]byte, seed *[EncapsulationSeedSize]byte) {
+	var r [P]int8
+	if LPR {
+		for i := range I {
+			r[i] = int8((seed[i>>3] >> (i & 7)) & 1)
+		}
+	} else {
+		var L [P]uint32
+		wordsFromBytes(&L, seed[:])
+		shortFromList(&r, &L)
+	}
+
+	var rEnc [InputsBytes]byte
+	pk.hide(ct, &rEnc, &r)
+	hashSession(ss, 1, &rEnc, ct)
+}
+
+// DecapsulateTo writes the shared key encapsulated in ct for sk to ss. An
+// invalid ciphertext yields a pseudorandom key derived from rho (implicit
+// rejection), selected in constant time.
+func (sk *PrivateKey) DecapsulateTo(ss *[SharedKeySize]byte, ct *[CiphertextSize]byte) {
+	var r [P]int8
+	sk.zDecrypt(&r, ct)
+
+	var cnew [CiphertextSize]byte
+	var rEnc [InputsBytes]byte
+	sk.pk.hide(&cnew, &rEnc, &r)
+
+	eq := subtle.ConstantTimeCompare(ct[:], cnew[:])
+	subtle.ConstantTimeCopy(1-eq, rEnc[:], sk.rho[:])
+	// The reference uses prefix 1+mask with mask = 0 on match and -1
+	// otherwise, which is eq.
+	hashSession(ss, byte(eq), &rEnc, ct)
+}
+
+// Unpack sets pk to the public key encoded in buf. It returns kem.ErrPubKey
+// if buf is not the canonical encoding of a public key.
+func (pk *PublicKey) Unpack(buf *[PublicKeySize]byte) error {
+	var poly [P]int16
+	var re [PublicKeySize]byte
+	if LPR {
+		roundedDecode(&poly, buf[SeedsBytes:])
+		copy(re[:SeedsBytes], buf[:SeedsBytes])
+		roundedEncode(re[SeedsBytes:], &poly)
+	} else {
+		rqDecode(&poly, buf[:])
+		rqEncode(re[:], &poly)
+	}
+	// Public data: a variable-time comparison is fine.
+	if !bytes.Equal(re[:], buf[:]) {
+		return kem.ErrPubKey
+	}
+
+	pk.packed = *buf
+	pk.poly = poly
+	hash4(&pk.cache, buf)
+	if LPR {
+		generator(&pk.gen, (*[SeedsBytes]byte)(buf[:SeedsBytes]))
+	}
+	return nil
+}
+
+// Unpack sets sk to the private key encoded in buf. It returns
+// kem.ErrPrivKey if a Small encoding in buf is not canonical, if the
+// embedded public key is invalid, or if the stored Hash4 does not match it.
+func (sk *PrivateKey) Unpack(buf *[PrivateKeySize]byte) error {
+	const rhoOff = SecretKeysBytes + PublicKeySize
+	const hashOff = rhoOff + InputsBytes
+
+	// Constant-time check of the Small encodings: no 2-bit field equals 3,
+	// and the unused high 6 bits of each last byte are zero.
+	var bad byte
+	for k := 0; k < SecretKeysBytes; k += SmallBytes {
+		s := buf[k : k+SmallBytes]
+		for _, x := range s {
+			bad |= x & (x >> 1) & 0x55
+		}
+		bad |= s[SmallBytes-1] &^ 3
+	}
+
+	var pk PublicKey
+	pkErr := pk.Unpack((*[PublicKeySize]byte)(buf[SecretKeysBytes:rhoOff]))
+	hashEq := subtle.ConstantTimeCompare(buf[hashOff:], pk.cache[:])
+	if bad != 0 || pkErr != nil || hashEq != 1 {
+		return kem.ErrPrivKey
+	}
+
+	sk.packed = *buf
+	smallDecode(&sk.f, buf[:SmallBytes])
+	if !LPR {
+		smallDecode(&sk.ginv, buf[SmallBytes:2*SmallBytes])
+	}
+	copy(sk.rho[:], buf[rhoOff:hashOff])
+	sk.pk = pk
+	return nil
+}
+
+// Pack writes the encoding of pk to buf.
+func (pk *PublicKey) Pack(buf *[PublicKeySize]byte) {
+	*buf = pk.packed
+}
+
+// Pack writes the encoding of sk to buf.
+func (sk *PrivateKey) Pack(buf *[PrivateKeySize]byte) {
+	*buf = sk.packed
+}
+
+// Public returns a copy of the public key corresponding to sk.
+func (sk *PrivateKey) Public() *PublicKey {
+	pk := sk.pk
+	return &pk
+}
+
+// Equal reports whether pk and other encode the same public key.
+func (pk *PublicKey) Equal(other *PublicKey) bool {
+	return bytes.Equal(pk.packed[:], other.packed[:])
+}
+
+// Equal reports, in constant time, whether sk and other encode the same
+// private key.
+func (sk *PrivateKey) Equal(other *PrivateKey) bool {
+	return subtle.ConstantTimeCompare(sk.packed[:], other.packed[:]) == 1
+}
