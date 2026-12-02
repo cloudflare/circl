@@ -7,6 +7,7 @@ import (
 	"crypto/rsa"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -181,7 +182,10 @@ func generatePBRSATestVector(t *testing.T, msg, metadata []byte) rawPBRSATestVec
 	}
 
 	publicKey := keys.NewBigPublicKey(&key.PublicKey)
-	metadataKey := derivePublicKey(hash, publicKey, metadata)
+	metadataKey, err := derivePublicKey(hash, publicKey, metadata)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	blindedMsg, state, err := verifier.Blind(rand.Reader, msg, metadata)
 	if err != nil {
@@ -299,10 +303,108 @@ func TestPBRSAGenerateTestVector(t *testing.T) {
 
 	var outputFile string
 	if outputFile = os.Getenv(pbrsaTestVectorOutEnvironmentKey); len(outputFile) > 0 {
-		err := os.WriteFile(outputFile, encoded, 0o600)
+		err := os.WriteFile(outputFile, encoded, 0o600) //#nosec G703 -- output path is a test-controlled env var
 		if err != nil {
 			t.Fatalf("Error writing test vectors: %v", err)
 		}
+	}
+}
+
+func TestNonCanonicalSignatureRejection(t *testing.T) {
+	message := []byte("hello world")
+	metadata := []byte("metadata")
+	key := loadStrongRSAKey()
+
+	hash := crypto.SHA384
+	verifier := NewVerifier(&key.PublicKey, hash)
+	signer, err := NewSigner(key, hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sig, err := runPBRSA(signer, verifier, message, metadata, rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Compute a non-canonical signature representative: s + N
+	s := new(big.Int).SetBytes(sig)
+	s.Add(s, key.N)
+
+	kLen := (key.N.BitLen() + 7) / 8
+	if s.BitLen() > kLen*8 {
+		// s + N overflows the fixed-width encoding, skip this test
+		return
+	}
+
+	sigPlusN := make([]byte, kLen)
+	s.FillBytes(sigPlusN)
+
+	if verifier.Verify(message, metadata, sigPlusN) == nil {
+		t.Fatal("expected verification to fail for non-canonical signature s+N")
+	}
+}
+
+func TestBlindSignRejectsModulus(t *testing.T) {
+	key := loadStrongRSAKey()
+	signer, err := NewSigner(key, crypto.SHA384)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// RFC 8017, Section 5.2.1: RSASP1 requires 0 <= m < n, so a blinded
+	// message equal to the modulus must be rejected before signing.
+	kLen := (key.N.BitLen() + 7) / 8
+	blindedMsg := make([]byte, kLen)
+	key.N.FillBytes(blindedMsg)
+
+	_, err = signer.BlindSign(blindedMsg, []byte("metadata"))
+	if !errors.Is(err, ErrInvalidMessageLength) {
+		t.Fatalf("expected ErrInvalidMessageLength, got %v", err)
+	}
+}
+
+func TestInvalidPublicKeyRejection(t *testing.T) {
+	oversizedN := new(big.Int).Lsh(big.NewInt(1), 195599)
+	oversizedN.SetBit(oversizedN, 0, 1)
+	testCases := []struct {
+		name string
+		key  *rsa.PublicKey
+	}{
+		{"nil key", nil},
+		{"nil modulus", &rsa.PublicKey{E: 65537}},
+		{"zero modulus", &rsa.PublicKey{N: new(big.Int), E: 65537}},
+		{"negative modulus", &rsa.PublicKey{N: big.NewInt(-1), E: 65537}},
+		{"tiny modulus", &rsa.PublicKey{N: big.NewInt(1), E: 65537}},
+		{"oversized modulus", &rsa.PublicKey{N: oversizedN, E: 65537}},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			verifier := NewVerifier(testCase.key, crypto.SHA384)
+			operations := []struct {
+				name string
+				run  func() error
+			}{
+				{"Blind", func() error {
+					_, _, err := verifier.Blind(rand.Reader, nil, nil)
+					return err
+				}},
+				{"FixedBlind", func() error {
+					_, _, err := verifier.FixedBlind(nil, nil, nil, nil, nil)
+					return err
+				}},
+				{"Verify", func() error { return verifier.Verify(nil, nil, nil) }},
+			}
+
+			for _, operation := range operations {
+				t.Run(operation.name, func(t *testing.T) {
+					if err := operation.run(); !errors.Is(err, ErrInvalidPublicKey) {
+						t.Fatalf("expected ErrInvalidPublicKey, got %v", err)
+					}
+				})
+			}
+		})
 	}
 }
 
@@ -352,5 +454,40 @@ func BenchmarkPBRSA(b *testing.B) {
 	err = verifier.Verify(message, metadata, sig)
 	if err != nil {
 		b.Fatal(err)
+	}
+}
+
+// seqReader is a deterministic io.Reader: it emits an incrementing byte
+// sequence, so two fresh instances produce identical streams.
+type seqReader struct{ next byte }
+
+func (r *seqReader) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = r.next
+		r.next++
+	}
+	return len(p), nil
+}
+
+// TestBlindUsesSuppliedReader pins Blind to its caller supplied source of
+// randomness: two calls with identical deterministic readers must produce
+// identical blinded messages. It fails if any part of Blind (for example
+// the salt) draws from crypto/rand instead of the supplied reader.
+func TestBlindUsesSuppliedReader(t *testing.T) {
+	key := loadStrongRSAKey()
+	verifier := NewVerifier(&key.PublicKey, crypto.SHA384)
+	message := []byte("hello world")
+	metadata := []byte("metadata")
+
+	blinded1, _, err := verifier.Blind(&seqReader{}, message, metadata)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blinded2, _, err := verifier.Blind(&seqReader{}, message, metadata)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(blinded1, blinded2) {
+		t.Fatal("Blind with identical deterministic readers produced different blinded messages: some randomness did not come from the supplied reader")
 	}
 }

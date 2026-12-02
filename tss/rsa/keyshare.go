@@ -116,13 +116,13 @@ func (kshare *KeyShare) UnmarshalBinary(data []byte) error {
 		return fmt.Errorf("rsa_threshold: keyshare unmarshalKeyShareTest failed: data length was too short for reading siLen length")
 	}
 
-	siLen := binary.BigEndian.Uint16(data[6:8])
+	siLen := int(binary.BigEndian.Uint16(data[6:8]))
 
 	if siLen == 0 {
 		return fmt.Errorf("rsa_threshold: keyshare unmarshalKeyShareTest failed: si is a required field but siLen was 0")
 	}
 
-	if uint16(len(data[8:])) < siLen {
+	if len(data[8:]) < siLen {
 		return fmt.Errorf("rsa_threshold: keyshare unmarshalKeyShareTest failed: data length was too short for reading si, needed: %d found: %d", siLen, len(data[8:]))
 	}
 
@@ -134,20 +134,30 @@ func (kshare *KeyShare) UnmarshalBinary(data []byte) error {
 
 	isNil := data[8+siLen]
 
+	// twoDeltaSiLen is always present in the encoding (see MarshalBinary),
+	// even when twoDeltaSi itself is absent.
+	if len(data[8+siLen+1:]) < 2 {
+		return fmt.Errorf("rsa_threshold: keyshare unmarshal failed: data length was too short for reading twoDeltaSiLen length")
+	}
+
+	twoDeltaSiLen := int(binary.BigEndian.Uint16(data[8+siLen+1 : 8+siLen+3]))
+
 	var twoDeltaSi *big.Int
+	end := 8 + siLen + 3
 
 	if isNil != 0 {
-		if len(data[8+siLen+1:]) < 2 {
-			return fmt.Errorf("rsa_threshold: keyshare unmarshalKeyShareTest failed: data length was too short for reading twoDeltaSiLen length")
-		}
-
-		twoDeltaSiLen := binary.BigEndian.Uint16(data[8+siLen+1 : 8+siLen+3])
-
-		if uint16(len(data[8+siLen+3:])) < twoDeltaSiLen {
-			return fmt.Errorf("rsa_threshold: keyshare unmarshalKeyShareTest failed: data length was too short for reading twoDeltaSi, needed: %d found: %d", twoDeltaSiLen, len(data[8+siLen+2:]))
+		if len(data[8+siLen+3:]) < twoDeltaSiLen {
+			return fmt.Errorf("rsa_threshold: keyshare unmarshal failed: data length was too short for reading twoDeltaSi, needed: %d found: %d", twoDeltaSiLen, len(data[8+siLen+3:]))
 		}
 
 		twoDeltaSi = new(big.Int).SetBytes(data[8+siLen+3 : 8+siLen+3+twoDeltaSiLen])
+		end = 8 + siLen + 3 + twoDeltaSiLen
+	} else if twoDeltaSiLen != 0 {
+		return fmt.Errorf("rsa_threshold: keyshare unmarshal failed: twoDeltaSi absent but twoDeltaSiLen is %d", twoDeltaSiLen)
+	}
+
+	if len(data) != end {
+		return fmt.Errorf("rsa_threshold: keyshare unmarshal failed: unexpected trailing data, expected %d bytes got %d", end, len(data))
 	}
 
 	kshare.Players = uint(players)
@@ -181,6 +191,10 @@ func (kshare *KeyShare) get2DeltaSi(players int64) *big.Int {
 // parallel indicates whether the blinding operations should use go routines to operate in parallel.
 // If parallel is false, blinding will take about 2x longer than nonbinding, otherwise it will take about the same time
 // (see benchmarks). If randSource is nil, parallel has no effect. parallel should almost always be set to true.
+//
+// pub must correspond to the private key originally passed to Deal and must
+// come from trusted local configuration. Passing an attacker-controlled RSA
+// modulus can disclose the long-term secret key share.
 func (kshare *KeyShare) Sign(randSource io.Reader, pub *rsa.PublicKey, digest []byte, parallel bool) (SignShare, error) {
 	x := &big.Int{}
 	x.SetBytes(digest)
