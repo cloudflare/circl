@@ -151,32 +151,32 @@ func right(T int8) int16 {
 //     for rho.
 //
 // Errors from io.ReadFull(rand, …) are returned unchanged.
+//
+// The key pair is built directly from the values computed during key
+// generation; it is not passed through PrivateKey.Unpack, whose checks a
+// freshly generated key satisfies by construction.
 func GenerateKeyPair(rand io.Reader) (*PublicKey, *PrivateKey, error) {
-	var packed [PrivateKeySize]byte
+	sk := new(PrivateKey)
 	var err error
 	if LPR {
-		err = keyGenLPR(&packed, rand)
+		err = sk.generateLPR(rand)
 	} else {
-		err = keyGenSntrup(&packed, rand)
+		err = sk.generateSntrup(rand)
 	}
 	if err != nil {
 		return nil, nil, err
 	}
 
-	sk := new(PrivateKey)
-	if err = sk.Unpack(&packed); err != nil {
-		return nil, nil, err
-	}
 	pk := new(PublicKey)
 	*pk = sk.pk
 	return pk, sk, nil
 }
 
-// keyGenSntrup writes a Streamlined NTRU Prime private key to sk.
-func keyGenSntrup(sk *[PrivateKeySize]byte, rand io.Reader) error {
+// generateSntrup sets sk to a fresh Streamlined NTRU Prime private key.
+func (sk *PrivateKey) generateSntrup(rand io.Reader) error {
 	var buf [4 * P]byte
 	var L [P]uint32
-	var g, ginv, f [P]int8
+	var g [P]int8
 
 	for {
 		if _, err := io.ReadFull(rand, buf[:]); err != nil {
@@ -186,7 +186,7 @@ func keyGenSntrup(sk *[PrivateKeySize]byte, rand io.Reader) error {
 		smallFromWords(&g, &L)
 		// Rejection sampling as in the reference: the branch only reveals
 		// whether a discarded candidate was invertible.
-		if r3Recip(&ginv, &g) == 0 {
+		if r3Recip(&sk.ginv, &g) == 0 {
 			break
 		}
 	}
@@ -195,55 +195,54 @@ func keyGenSntrup(sk *[PrivateKeySize]byte, rand io.Reader) error {
 		return err
 	}
 	wordsFromBytes(&L, buf[:])
-	shortFromList(&f, &L)
+	shortFromList(&sk.f, &L)
 
-	var finv, h [P]int16
-	rqRecip3(&finv, &f)
-	rqMultSmall(&h, &finv, &g)
+	var finv [P]int16
+	rqRecip3(&finv, &sk.f)
+	rqMultSmall(&sk.pk.poly, &finv, &g)
 
-	rqEncode(sk[pkOff:rhoOff], &h)
-	smallEncode(sk[:SmallBytes], &f)
-	smallEncode(sk[SmallBytes:2*SmallBytes], &ginv)
-	return finishKeyGen(sk, rand)
+	rqEncode(sk.pk.packed[:], &sk.pk.poly)
+	smallEncode(sk.packed[:SmallBytes], &sk.f)
+	smallEncode(sk.packed[SmallBytes:2*SmallBytes], &sk.ginv)
+	return sk.finishKeyGen(rand)
 }
 
-// keyGenLPR writes an NTRU LPRime private key to sk.
-func keyGenLPR(sk *[PrivateKeySize]byte, rand io.Reader) error {
-	pk := sk[pkOff:rhoOff]
-	if _, err := io.ReadFull(rand, pk[:SeedsBytes]); err != nil {
+// generateLPR sets sk to a fresh NTRU LPRime private key.
+func (sk *PrivateKey) generateLPR(rand io.Reader) error {
+	pk := &sk.pk
+	seed := (*[SeedsBytes]byte)(pk.packed[:SeedsBytes])
+	if _, err := io.ReadFull(rand, seed[:]); err != nil {
 		return err
 	}
-	var G [P]int16
-	generator(&G, (*[SeedsBytes]byte)(pk[:SeedsBytes]))
+	generator(&pk.gen, seed)
 
 	var buf [4 * P]byte
 	if _, err := io.ReadFull(rand, buf[:]); err != nil {
 		return err
 	}
 	var L [P]uint32
-	var a [P]int8
 	wordsFromBytes(&L, buf[:])
-	shortFromList(&a, &L)
+	shortFromList(&sk.f, &L)
 
-	var A [P]int16
-	rqMultSmall(&A, &G, &a)
-	round(&A, &A)
+	rqMultSmall(&pk.poly, &pk.gen, &sk.f)
+	round(&pk.poly, &pk.poly)
 
-	roundedEncode(pk[SeedsBytes:], &A)
-	smallEncode(sk[:SmallBytes], &a)
-	return finishKeyGen(sk, rand)
+	roundedEncode(pk.packed[SeedsBytes:], &pk.poly)
+	smallEncode(sk.packed[:SmallBytes], &sk.f)
+	return sk.finishKeyGen(rand)
 }
 
-// finishKeyGen reads rho into sk and appends Hash4 of the public key that is
-// already in sk.
-func finishKeyGen(sk *[PrivateKeySize]byte, rand io.Reader) error {
-	if _, err := io.ReadFull(rand, sk[rhoOff:hashOff]); err != nil {
+// finishKeyGen completes sk, whose secret polynomials, their encodings and
+// public key (packed and decoded) are already set: it reads rho, computes
+// Hash4 of the public key, and fills in the rest of the packed private key.
+func (sk *PrivateKey) finishKeyGen(rand io.Reader) error {
+	if _, err := io.ReadFull(rand, sk.rho[:]); err != nil {
 		return err
 	}
-	hash4(
-		(*[HashBytes]byte)(sk[hashOff:]),
-		(*[PublicKeySize]byte)(sk[pkOff:rhoOff]),
-	)
+	hash4(&sk.pk.cache, &sk.pk.packed)
+	copy(sk.packed[pkOff:rhoOff], sk.pk.packed[:])
+	copy(sk.packed[rhoOff:hashOff], sk.rho[:])
+	copy(sk.packed[hashOff:], sk.pk.cache[:])
 	return nil
 }
 
