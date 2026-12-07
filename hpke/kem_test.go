@@ -95,3 +95,31 @@ func checkKeysScheme(t *testing.T, kemID hpke.KEM) {
 		test.CheckOk(gotPk.Scheme().Name() == scheme.Name(), "unmarshaled public key scheme must match", t)
 	})
 }
+
+func TestKemEncapsulateDeterministicallySeedSize(t *testing.T) {
+	// kemIDs does not list X-Wing, which also implements EncapsulateDeterministically.
+	for _, kemID := range append([]hpke.KEM{hpke.KEM_XWING}, kemIDs...) {
+		scheme, pk, sk := genKeyPair(t, kemID)
+		n := scheme.EncapsulationSeedSize()
+
+		t.Run(scheme.Name(), func(t *testing.T) {
+			for _, size := range []int{0, n - 1, n + 1} {
+				seed := make([]byte, size)
+
+				_, _, err := scheme.EncapsulateDeterministically(pk, seed)
+				if err != kem.ErrSeedSize {
+					t.Fatalf("EncapsulateDeterministically: seed of %v bytes: got %v, want %v", size, err, kem.ErrSeedSize)
+				}
+
+				authScheme, ok := scheme.(kem.AuthScheme)
+				if !ok || kemID == hpke.KEM_X25519_KYBER768_DRAFT00 {
+					continue
+				}
+				_, _, err = authScheme.AuthEncapsulateDeterministically(pk, sk, seed)
+				if err != kem.ErrSeedSize {
+					t.Fatalf("AuthEncapsulateDeterministically: seed of %v bytes: got %v, want %v", size, err, kem.ErrSeedSize)
+				}
+			}
+		})
+	}
+}
