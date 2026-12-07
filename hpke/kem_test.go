@@ -97,7 +97,8 @@ func checkKeysScheme(t *testing.T, kemID hpke.KEM) {
 }
 
 func TestKemEncapsulateDeterministicallySeedSize(t *testing.T) {
-	for _, kemID := range kemIDs {
+	// kemIDs does not list X-Wing, which also implements EncapsulateDeterministically.
+	for _, kemID := range append([]hpke.KEM{hpke.KEM_XWING}, kemIDs...) {
 		scheme, pk, sk := genKeyPair(t, kemID)
 		n := scheme.EncapsulationSeedSize()
 
