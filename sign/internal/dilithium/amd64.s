@@ -2789,6 +2789,7 @@ TEXT ·nttAVX2(SB), $2080-8
 	VMOVDQU      Y9, 928(AX)
 	VMOVDQU      Y11, 960(AX)
 	VMOVDQU      Y13, 992(AX)
+	VZEROUPPER
 	RET
 
 // func invNttAVX2(p *[256]uint32)
@@ -6240,6 +6241,7 @@ TEXT ·invNttAVX2(SB), $2080-8
 	VMOVDQU      Y9, 928(AX)
 	VMOVDQU      Y11, 960(AX)
 	VMOVDQU      Y13, 992(AX)
+	VZEROUPPER
 	RET
 
 // func mulHatAVX2(p *[256]uint32, a *[256]uint32, b *[256]uint32)
@@ -6990,6 +6992,7 @@ TEXT ·mulHatAVX2(SB), NOSPLIT, $0-24
 	VPBLENDD     $0xaa, Y9, Y7, Y7
 	VMOVDQU      Y3, 960(AX)
 	VMOVDQU      Y7, 992(AX)
+	VZEROUPPER
 	RET
 
 // func addAVX2(p *[256]uint32, a *[256]uint32, b *[256]uint32)
@@ -7126,6 +7129,7 @@ TEXT ·addAVX2(SB), NOSPLIT, $0-24
 	VMOVDQU Y11, 928(AX)
 	VMOVDQU Y13, 960(AX)
 	VMOVDQU Y15, 992(AX)
+	VZEROUPPER
 	RET
 
 // func subAVX2(p *[256]uint32, a *[256]uint32, b *[256]uint32)
@@ -7297,6 +7301,7 @@ TEXT ·subAVX2(SB), NOSPLIT, $0-24
 	VMOVDQU      Y3, 928(AX)
 	VMOVDQU      Y5, 960(AX)
 	VMOVDQU      Y7, 992(AX)
+	VZEROUPPER
 	RET
 
 // func packLe16AVX2(p *[256]uint32, buf *byte)
@@ -7492,6 +7497,7 @@ TEXT ·packLe16AVX2(SB), NOSPLIT, $0-16
 	VPOR        Y10, Y13, Y13
 	VPOR        Y6, Y13, Y13
 	VMOVDQU     Y13, 96(CX)
+	VZEROUPPER
 	RET
 
 // func reduceLe2QAVX2(p *[256]uint32)
@@ -7725,6 +7731,7 @@ TEXT ·reduceLe2QAVX2(SB), NOSPLIT, $0-8
 	VMOVDQU      Y3, 928(AX)
 	VMOVDQU      Y6, 960(AX)
 	VMOVDQU      Y9, 992(AX)
+	VZEROUPPER
 	RET
 
 // func le2qModQAVX2(p *[256]uint32)
@@ -7926,6 +7933,7 @@ TEXT ·le2qModQAVX2(SB), NOSPLIT, $0-8
 	VMOVDQU      Y2, 928(AX)
 	VMOVDQU      Y4, 960(AX)
 	VMOVDQU      Y6, 992(AX)
+	VZEROUPPER
 	RET
 
 // func exceedsAVX2(p *[256]uint32, bound uint32) uint8
@@ -8296,11 +8304,13 @@ TEXT ·exceedsAVX2(SB), NOSPLIT, $0-17
 	JNZ          exceeded
 	XORB         AL, AL
 	MOVB         AL, ret+16(FP)
+	VZEROUPPER
 	RET
 
 exceeded:
 	MOVB $0x01, AL
 	MOVB AL, ret+16(FP)
+	VZEROUPPER
 	RET
 
 // func mulBy2toDAVX2(p *[256]uint32, q *[256]uint32)
@@ -8404,4 +8414,5 @@ TEXT ·mulBy2toDAVX2(SB), NOSPLIT, $0-16
 	VMOVDQU Y5, 928(AX)
 	VMOVDQU Y6, 960(AX)
 	VMOVDQU Y7, 992(AX)
+	VZEROUPPER
 	RET
