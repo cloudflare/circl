@@ -38,6 +38,7 @@ import (
 	"github.com/cloudflare/circl/kem/kyber/kyber1024"
 	"github.com/cloudflare/circl/kem/kyber/kyber512"
 	"github.com/cloudflare/circl/kem/kyber/kyber768"
+	"github.com/cloudflare/circl/kem/mlkem/mlkem1024"
 	"github.com/cloudflare/circl/kem/mlkem/mlkem768"
 )
 
@@ -59,8 +60,22 @@ func Kyber1024X448() kem.Scheme { return kyber1024X }
 func P256Kyber768Draft00() kem.Scheme { return p256Kyber768Draft00 }
 
 // Returns the hybrid KEM of ML-KEM-768 and X25519.
-// https://www.ietf.org/archive/id/draft-kwiatkowski-tls-ecdhe-mlkem-01.html
+// https://www.rfc-editor.org/rfc/rfc10024.html
 func X25519MLKEM768() kem.Scheme { return xmlkem768 }
+
+// Returns the hybrid KEM of P-256 and ML-KEM-768, as used by the
+// SecP256r1MLKEM768 TLS group (RFC 10024). The P-256 share, an
+// uncompressed point, comes first in the public key and ciphertext, and
+// the ECDH shared secret comes first in the shared secret.
+// https://www.rfc-editor.org/rfc/rfc10024.html
+func SecP256r1MLKEM768() kem.Scheme { return p256mlkem768 }
+
+// Returns the hybrid KEM of P-384 and ML-KEM-1024, as used by the
+// SecP384r1MLKEM1024 TLS group (RFC 10024). The P-384 share, an
+// uncompressed point, comes first in the public key and ciphertext, and
+// the ECDH shared secret comes first in the shared secret.
+// https://www.rfc-editor.org/rfc/rfc10024.html
+func SecP384r1MLKEM1024() kem.Scheme { return p384mlkem1024 }
 
 var p256Kyber768Draft00 kem.Scheme = &scheme{
 	"P256Kyber768Draft00",
@@ -96,6 +111,18 @@ var xmlkem768 kem.Scheme = &scheme{
 	"X25519MLKEM768",
 	mlkem768.Scheme(),
 	x25519Kem,
+}
+
+var p256mlkem768 kem.Scheme = &scheme{
+	"SecP256r1MLKEM768",
+	p256Kem,
+	mlkem768.Scheme(),
+}
+
+var p384mlkem1024 kem.Scheme = &scheme{
+	"SecP384r1MLKEM1024",
+	p384Kem,
+	mlkem1024.Scheme(),
 }
 
 // Public key of a hybrid KEM.
