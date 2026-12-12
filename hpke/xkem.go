@@ -89,6 +89,7 @@ func (x xKEM) UnmarshalBinaryPrivateKey(data []byte) (kem.PrivateKey, error) {
 	if !sk.validate() {
 		return nil, ErrInvalidKEMPrivateKey
 	}
+	sk.Public()
 	return sk, nil
 }
 
