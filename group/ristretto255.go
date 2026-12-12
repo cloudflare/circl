@@ -60,28 +60,35 @@ func (g ristrettoGroup) Generator() Element {
 	}
 }
 
-func (g ristrettoGroup) RandomElement(r io.Reader) Element {
+func (g ristrettoGroup) RandomElement(rd io.Reader) Element {
+	var buf [32]byte
+	if _, err := io.ReadFull(rd, buf[:]); err != nil {
+		panic(err)
+	}
 	var x r255.Point
-	x.Rand()
+	x.SetElligator(&buf)
 	return &ristrettoElement{
 		p: x,
 	}
 }
 
-func (g ristrettoGroup) RandomScalar(io.Reader) Scalar {
+func (g ristrettoGroup) RandomScalar(rd io.Reader) Scalar {
+	var buf [64]byte
+	if _, err := io.ReadFull(rd, buf[:]); err != nil {
+		panic(err)
+	}
 	var x r255.Scalar
-	x.Rand()
+	x.SetReduced(&buf)
 	return &ristrettoScalar{
 		s: x,
 	}
 }
 
-func (g ristrettoGroup) RandomNonZeroScalar(io.Reader) Scalar {
-	var s r255.Scalar
+func (g ristrettoGroup) RandomNonZeroScalar(rd io.Reader) Scalar {
 	for {
-		s.Rand()
-		if s.IsNonZeroI() == 1 {
-			return &ristrettoScalar{s}
+		s := g.RandomScalar(rd)
+		if !s.IsZero() {
+			return s
 		}
 	}
 }
