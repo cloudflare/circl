@@ -30,7 +30,6 @@ func (z *Scalar) Add(x, y *Scalar)         { fiatScMontAdd(&z.i, &x.i, &y.i) }
 func (z *Scalar) Sub(x, y *Scalar)         { fiatScMontSub(&z.i, &x.i, &y.i) }
 func (z *Scalar) Mul(x, y *Scalar)         { fiatScMontMul(&z.i, &x.i, &y.i) }
 func (z *Scalar) Sqr(x *Scalar)            { fiatScMontSquare(&z.i, &x.i) }
-func (z *Scalar) Inv(x *Scalar)            { z.expVarTime(x, scOrderMinus2[:]) }
 func (z *Scalar) toMont(in *scRaw)         { fiatScMontMul(&z.i, in, &scRSquare) }
 func (z Scalar) fromMont() (out scRaw)     { fiatScMontMul(&out, &z.i, &scMont{1}); return }
 
@@ -40,19 +39,82 @@ func (z Scalar) fromMont() (out scRaw)     { fiatScMontMul(&out, &z.i, &scMont{1
 //	ScalarOrder = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001
 func ScalarOrder() []byte { o := scOrder; return o[:] }
 
-// exp calculates z=x^n, where n is in big-endian order.
-func (z *Scalar) expVarTime(x *Scalar, n []byte) {
-	zz := new(Scalar)
-	zz.SetOne()
-	N := 8 * len(n)
-	for i := 0; i < N; i++ {
-		zz.Sqr(zz)
-		bit := 0x1 & (n[i/8] >> uint(7-i%8))
-		if bit != 0 {
-			zz.Mul(zz, x)
+// Inv sets z to the multiplicative inverse of x, or zero if x is zero.
+func (z *Scalar) Inv(x *Scalar) {
+	// Addition chain from https://github.com/verifyhash/bls12-381-addition-chains
+	// VerifyHash. (2026). https://doi.org/10.5281/zenodo.25039706
+	// Computes z = x^(r-2) using 253 squarings and 39 multiplications.
+	var i1, i3, i9, i18, i153, i306, i307, i309, i315, i925, i118707, i237414, i238339, i474828, i475135 Scalar
+
+	i1.Set(x)
+	i3.Sqr(x)
+	i3.Mul(&i3, x)
+	i9.Sqr(&i3)
+	i9.Mul(&i9, &i3)
+	i18.Sqr(&i9)
+	i153.Sqr(&i18)
+	i153.Sqr(&i153)
+	i153.Sqr(&i153)
+	i153.Mul(&i153, &i9)
+	i306.Sqr(&i153)
+	i307.Mul(x, &i306)
+	i309.Mul(&i306, &i3)
+	i925.Sqr(&i309)
+	i925.Mul(&i925, &i307)
+	i118707.Sqr(&i925)
+	i118707.Sqr(&i118707)
+	i118707.Sqr(&i118707)
+	i118707.Sqr(&i118707)
+	i118707.Sqr(&i118707)
+	i118707.Sqr(&i118707)
+	i118707.Sqr(&i118707)
+	i118707.Mul(&i118707, &i307)
+	i237414.Sqr(&i118707)
+	i315.Mul(&i306, &i9)
+	i474828.Sqr(&i237414)
+	i475135.Mul(&i307, &i474828)
+	i238339.Mul(&i925, &i237414)
+	z.Set(&i474828)
+
+	for _, s := range []struct {
+		l int
+		x *Scalar
+	}{
+		{6, &i925},
+		{9, &i153},
+		{4, &i3},
+		{9, &i925},
+		{3, &i3},
+		{16, &i153},
+		{2, &i238339},
+		{7, &i118707},
+		{9, &i315},
+		{8, &i1},
+		{16, &i307},
+		{8, &i315},
+		{17, &i307},
+		{3, &i153},
+		{8, &i307},
+		{3, &i238339},
+		{6, &i118707},
+		{6, &i3},
+		{8, &i475135},
+		{10, &i925},
+		{4, &i315},
+		{8, &i238339},
+		{2, &i238339},
+		{10, &i238339},
+		{4, &i118707},
+		{14, &i475135},
+		{18, &i238339},
+		{4, &i118707},
+		{14, &i475135},
+	} {
+		for i := 0; i < s.l; i++ {
+			z.Sqr(z)
 		}
+		z.Mul(z, s.x)
 	}
-	z.Set(zz)
 }
 
 // SetBytes assigns to z the number modulo ScalarOrder stored in the slice
@@ -107,13 +169,6 @@ var (
 		0x33, 0x39, 0xd8, 0x08, 0x09, 0xa1, 0xd8, 0x05,
 		0x53, 0xbd, 0xa4, 0x02, 0xff, 0xfe, 0x5b, 0xfe,
 		0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x01,
-	}
-	// scOrderMinus2 is the scOrder minus two used for inversion (big-endian).
-	scOrderMinus2 = [ScalarSize]byte{
-		0x73, 0xed, 0xa7, 0x53, 0x29, 0x9d, 0x7d, 0x48,
-		0x33, 0x39, 0xd8, 0x08, 0x09, 0xa1, 0xd8, 0x05,
-		0x53, 0xbd, 0xa4, 0x02, 0xff, 0xfe, 0x5b, 0xfe,
-		0xff, 0xff, 0xff, 0xfe, 0xff, 0xff, 0xff, 0xff,
 	}
 	// scRSquare is R^2 mod scOrder, where R=2^256 (little-endian).
 	scRSquare = scMont{

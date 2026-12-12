@@ -120,6 +120,45 @@ func TestScalar(t *testing.T) {
 	})
 }
 
+func TestScalarInv(t *testing.T) {
+	const testTimes = 1 << 10
+	var bigOrder big.Int
+	bigOrder.SetBytes(ff.ScalarOrder())
+
+	var zero, one, minusOne ff.Scalar
+	one.SetOne()
+	minusOne.SetOne()
+	minusOne.Neg()
+	inputs := []*ff.Scalar{&zero, &one, &minusOne}
+	for i := 0; i < testTimes; i++ {
+		inputs = append(inputs, randomScalar(t))
+	}
+
+	var got, want ff.Scalar
+	var bigX big.Int
+	for _, x := range inputs {
+		b, err := x.MarshalBinary()
+		test.CheckNoErr(t, err, "MarshalBinary failed")
+		bigX.SetBytes(b)
+		if bigX.Sign() != 0 {
+			bigX.ModInverse(&bigX, &bigOrder)
+		}
+		err = want.UnmarshalBinary(bigX.FillBytes(make([]byte, ff.ScalarSize)))
+		test.CheckNoErr(t, err, "UnmarshalBinary failed")
+
+		got.Inv(x)
+		if got.IsEqual(&want) == 0 {
+			test.ReportError(t, got, want, x)
+		}
+
+		got.Set(x)
+		got.Inv(&got)
+		if got.IsEqual(&want) == 0 {
+			test.ReportError(t, got, want, x)
+		}
+	}
+}
+
 func BenchmarkScalar(b *testing.B) {
 	x := randomScalar(b)
 	y := randomScalar(b)

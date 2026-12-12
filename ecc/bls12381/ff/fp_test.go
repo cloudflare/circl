@@ -3,6 +3,7 @@ package ff
 import (
 	"crypto/rand"
 	"fmt"
+	"math/big"
 	"testing"
 
 	"github.com/cloudflare/circl/internal/test"
@@ -146,4 +147,33 @@ func BenchmarkFp(b *testing.B) {
 			z.Inv(x)
 		}
 	})
+	b.Run("Sqrt", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			z.Sqrt(x)
+		}
+	})
+}
+
+func TestFpSqrtChain(t *testing.T) {
+	const testTimes = 1 << 10
+	p := new(big.Int).SetBytes(FpOrder())
+	pPlus1Div4 := new(big.Int).Rsh(new(big.Int).Add(p, big.NewInt(1)), 2).Bytes()
+
+	var zero, one, minusOne Fp
+	one.SetOne()
+	minusOne.SetOne()
+	minusOne.Neg()
+	inputs := []*Fp{&zero, &one, &minusOne}
+	for i := 0; i < testTimes; i++ {
+		inputs = append(inputs, randomFp(t))
+	}
+
+	var got, want Fp
+	for _, x := range inputs {
+		got.expPlus1Div4(x)
+		want.ExpVarTime(x, pPlus1Div4)
+		if got.IsEqual(&want) == 0 {
+			test.ReportError(t, got, want, x)
+		}
+	}
 }

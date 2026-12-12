@@ -48,11 +48,102 @@ func (z Fp) Sgn0() int             { return int(z.fromMont()[0]) & 1 }
 // Sqrt returns 1 and sets z=sqrt(x) only if x is a quadratic-residue; otherwise, returns 0 and z is unmodified.
 func (z *Fp) Sqrt(x *Fp) int {
 	var y, y2 Fp
-	y.ExpVarTime(x, fpOrderPlus1Div4[:])
+	y.expPlus1Div4(x)
 	y2.Sqr(&y)
 	isQR := y2.IsEqual(x)
 	z.CMov(z, &y, isQR)
 	return isQR
+}
+
+// expPlus1Div4 sets z=x^((p+1)/4).
+func (z *Fp) expPlus1Div4(x *Fp) {
+	// Addition chain from https://github.com/verifyhash/bls12-381-addition-chains
+	// VerifyHash. (2026). https://doi.org/10.5281/zenodo.25039706
+	// Uses 375 squarings and 62 multiplications.
+	var i3, i6, i7, i14, i21, i42, i43, i85, i170, i173, i255, i261, i783, i825, i1566, i1827, i3153, i3323 Fp
+
+	i3.Sqr(x)
+	i3.Mul(&i3, x)
+	i6.Sqr(&i3)
+	i7.Mul(x, &i6)
+	i14.Sqr(&i7)
+	i21.Mul(&i7, &i14)
+	i42.Sqr(&i21)
+	i43.Mul(x, &i42)
+	i85.Mul(&i42, &i43)
+	i170.Sqr(&i85)
+	i255.Mul(&i170, &i85)
+	i261.Mul(&i6, &i255)
+	i783.Sqr(&i261)
+	i783.Mul(&i783, &i261)
+	i1566.Sqr(&i783)
+	i3153.Sqr(&i1566)
+	i3153.Mul(&i3153, &i21)
+	i3323.Mul(&i3153, &i170)
+	i825.Mul(&i42, &i783)
+	i173.Mul(&i3, &i170)
+	i1827.Mul(&i1566, &i261)
+	*z = i3323
+
+	for _, s := range []struct {
+		l int
+		x *Fp
+	}{
+		{5, &i173},
+		{6, &i261},
+		{5, &i85},
+		{14, &i1827},
+		{6, &i825},
+		{9, &i3153},
+		{7, &i3153},
+		{4, &i21},
+		{9, &i255},
+		{6, &i1827},
+		{9, &i3153},
+		{3, &i3153},
+		{16, &i3153},
+		{4, &i3153},
+		{3, &i3153},
+		{8, &i173},
+		{10, &i1827},
+		{7, &i85},
+		{5, &i261},
+		{7, &i85},
+		{6, &i783},
+		{8, &i7},
+		{6, &i3153},
+		{10, &i3323},
+		{4, &i783},
+		{11, &i825},
+		{9, &i261},
+		{5, &i261},
+		{10, &i261},
+		{6, &i173},
+		{11, &i783},
+		{11, &i783},
+		{8, &i783},
+		{6, &i21},
+		{9, &i255},
+		{8, &i255},
+		{6, &i43},
+		{8, &i21},
+		{10, &i255},
+		{3, &i7},
+		{8, &i255},
+		{4, &i7},
+		{10, &i255},
+		{9, &i255},
+		{8, &i255},
+		{8, &i255},
+		{8, &i255},
+		{7, &i85},
+		{7, &i43},
+	} {
+		for i := 0; i < s.l; i++ {
+			z.Sqr(z)
+		}
+		z.Mul(z, s.x)
+	}
 }
 
 // CMov sets z=x if b == 0 and z=y if b == 1. Its behavior is undefined if b takes any other value.
@@ -244,15 +335,6 @@ var (
 		0xb3, 0x98, 0x69, 0x50, 0x7b, 0x58, 0x7b, 0x12,
 		0x0f, 0x55, 0xff, 0xff, 0x58, 0xa9, 0xff, 0xff,
 		0xdc, 0xff, 0x7f, 0xff, 0xff, 0xff, 0xd5, 0x56,
-	}
-	// fpOrderPlus1Div4 is (fpOrder plus one) divided by four used for square-roots (big-endian).
-	fpOrderPlus1Div4 = [FpSize]byte{
-		0x06, 0x80, 0x44, 0x7a, 0x8e, 0x5f, 0xf9, 0xa6,
-		0x92, 0xc6, 0xe9, 0xed, 0x90, 0xd2, 0xeb, 0x35,
-		0xd9, 0x1d, 0xd2, 0xe1, 0x3c, 0xe1, 0x44, 0xaf,
-		0xd9, 0xcc, 0x34, 0xa8, 0x3d, 0xac, 0x3d, 0x89,
-		0x07, 0xaa, 0xff, 0xff, 0xac, 0x54, 0xff, 0xff,
-		0xee, 0x7f, 0xbf, 0xff, 0xff, 0xff, 0xea, 0xab,
 	}
 	// fpRSquare is R^2 mod fpOrder, where R=2^384 (little-endian).
 	fpRSquare = fpMont{
