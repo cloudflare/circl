@@ -36,16 +36,15 @@ type randomizedVerifier struct {
 
 	// Identifier of the cryptographic hash function used in producing the message signature
 	cryptoHash crypto.Hash
-
-	// Hash function used in producing the message signature
-	hash hash.Hash
 }
 
 // NewVerifier creates a new PBRSAVerifier using the corresponding Signer parameters.
 // This corresponds to the RSAPBSSA-SHA384-PSS-Deterministic variant. See the specification for more details:
 // https://datatracker.ietf.org/doc/html/draft-amjad-cfrg-partially-blind-rsa#name-rsapbssa-variants
 func NewVerifier(pk *rsa.PublicKey, hash crypto.Hash) Verifier {
-	h := common.ConvertHashFunction(hash)
+	// Reject an unsupported hash function here rather than at the first Blind
+	// call. The instance itself is not retained, see randomizedVerifier.Hash.
+	_ = common.ConvertHashFunction(hash)
 	var bigPK *keys.BigPublicKey
 	if pk != nil && pk.N != nil {
 		bigPK = keys.NewBigPublicKey(pk)
@@ -53,7 +52,6 @@ func NewVerifier(pk *rsa.PublicKey, hash crypto.Hash) Verifier {
 	return randomizedVerifier{
 		pk:         bigPK,
 		cryptoHash: hash,
-		hash:       h,
 	}
 }
 
@@ -210,7 +208,7 @@ func (v randomizedVerifier) Blind(random io.Reader, message, metadata []byte) ([
 		return nil, VerifierState{}, err
 	}
 
-	salt := make([]byte, v.hash.Size())
+	salt := make([]byte, v.cryptoHash.Size())
 	_, err := io.ReadFull(random, salt)
 	if err != nil {
 		return nil, VerifierState{}, err
@@ -233,7 +231,7 @@ func (v randomizedVerifier) FixedBlind(message, metadata, salt, blind, blindInv 
 		return nil, VerifierState{}, err
 	}
 	inputMsg := encodeMessageMetadata(message, metadata)
-	return fixedPartiallyBlind(inputMsg, salt, r, rInv, metadataKey, v.hash)
+	return fixedPartiallyBlind(inputMsg, salt, r, rInv, metadataKey, v.Hash())
 }
 
 // Verify verifies the input (message, metadata, signature) triple using the public key
@@ -247,12 +245,14 @@ func (v randomizedVerifier) Verify(message, metadata, signature []byte) error {
 		return err
 	}
 	inputMsg := encodeMessageMetadata(message, metadata)
-	return common.VerifyMessageSignature(inputMsg, signature, v.hash.Size(), metadataKey, v.cryptoHash)
+	return common.VerifyMessageSignature(inputMsg, signature, v.cryptoHash.Size(), metadataKey, v.cryptoHash)
 }
 
-// Hash returns the hash function associated with the Verifier.
+// Hash returns the hash function associated with the Verifier. Every call
+// returns a fresh instance, as encoding a message writes to the hash: a shared
+// one would be mutated by concurrent Blind calls and by whoever holds it.
 func (v randomizedVerifier) Hash() hash.Hash {
-	return v.hash
+	return common.ConvertHashFunction(v.cryptoHash)
 }
 
 // A VerifierState carries state needed to complete the blind signature protocol
