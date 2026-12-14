@@ -750,6 +750,11 @@ func decapsulate(header *ciphertextHeader, key *AttributesKey) (*pairing.Gt, err
 		mt := sat.matches[k]
 		j := pi[mt.wire]
 
+		// AttributesKey.UnmarshalBinary does not check that every attribute
+		// has a k3 entry; reject such a key instead of dereferencing nil below.
+		if key.k3[mt.label] == nil {
+			return nil, fmt.Errorf("missing key data for Label %s", mt.label)
+		}
 		if p1[j] == nil {
 			p1[j] = newMatrixG1(header.c3[mt.wire].rows, header.c3[mt.wire].cols)
 		}
@@ -783,6 +788,9 @@ func decapsulate(header *ciphertextHeader, key *AttributesKey) (*pairing.Gt, err
 			y := &pairing.Scalar{}
 
 			if (*key.a)[mt.label].wild {
+				if key.k3wild[mt.label] == nil {
+					return nil, fmt.Errorf("missing wildcard data for Label %s", mt.label)
+				}
 				y.Add(header.p.Inputs[mt.wire].Value, ToScalar(1))
 				keymat.scalarMult(y, key.k3[mt.label])
 				keymat.add(keymat, key.k3wild[mt.label])

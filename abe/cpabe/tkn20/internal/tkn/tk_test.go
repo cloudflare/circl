@@ -374,3 +374,76 @@ func TestDecapsulateRejectsNilC3neg(t *testing.T) {
 
 	assertDecapsulateErrors(t, tampered, key)
 }
+
+// TestDecapsulateRejectsMissingK3 guards against a nil-pointer dereference when
+// the key's attribute list contains a label that matches a policy wire but the
+// key has no k3 matrix stored for it. AttributesKey.UnmarshalBinary does not
+// check that every attribute has a k3 entry, so such a key can be loaded from a
+// corrupted or tampered blob; decapsulate must return an error, as it already
+// does for a missing k3wild entry. All wires of the test policy share pi index
+// 0 and the Boneh-Katz wire is matched first, so removing its entry hits the
+// allocation of p2[0] and removing any other entry hits the later p2[0].add.
+func TestDecapsulateRejectsMissingK3(t *testing.T) {
+	for _, label := range []string{bkAttribute, "country", "top"} {
+		t.Run(label, func(t *testing.T) {
+			header, key := buildSatisfiedHeaderAndKey(t)
+			if key.k3[label] == nil {
+				t.Fatalf("expected a k3 entry for %q", label)
+			}
+			delete(key.k3, label)
+
+			// Round-trip the key to show that UnmarshalBinary accepts it.
+			raw, err := key.MarshalBinary()
+			if err != nil {
+				t.Fatal(err)
+			}
+			restored := &AttributesKey{}
+			if err = restored.UnmarshalBinary(raw); err != nil {
+				t.Fatal(err)
+			}
+			assertDecapsulateErrors(t, header, restored)
+		})
+	}
+}
+
+// TestDecapsulateRejectsMissingK3wildNegative is the negative-wire counterpart
+// of the missing k3wild check: a key that marks a label as wild but carries no
+// k3wild entry for it (for example after the wild byte of an attribute was
+// flipped in a serialized key) must make decapsulate return an error instead of
+// dereferencing nil when it matches a negative wire on that label.
+func TestDecapsulateRejectsMissingK3wildNegative(t *testing.T) {
+	pp, sp, err := GenerateParams(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hashKey := []byte("missing-k3wild-negative")
+	policy := &Policy{
+		Inputs: []Wire{
+			{Label: "country", RawValue: "US", Value: HashStringToScalar(hashKey, "US"), Positive: false},
+		},
+		F: Formula{Gates: []Gate{}},
+	}
+	attrs := Attributes{"country": {Value: HashStringToScalar(hashKey, "CA"), wild: true}}
+	key, err := DeriveAttributeKeysCCA(rand.Reader, sp, &attrs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	header, _, err := encapsulate(rand.Reader, pp, policy.transformBK(ToScalar(5)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = decapsulate(header, key); err != nil {
+		t.Fatalf("baseline decapsulate failed: %v", err)
+	}
+	delete(key.k3wild, "country")
+
+	raw, err := key.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored := &AttributesKey{}
+	if err = restored.UnmarshalBinary(raw); err != nil {
+		t.Fatal(err)
+	}
+	assertDecapsulateErrors(t, header, restored)
+}
