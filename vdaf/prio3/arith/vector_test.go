@@ -5,6 +5,7 @@ import (
 	"io"
 	"slices"
 	"testing"
+	"testing/iotest"
 
 	"github.com/cloudflare/circl/internal/sha3"
 	"github.com/cloudflare/circl/internal/test"
@@ -84,6 +85,15 @@ func random[V Vec[V, E], E EltTest, F Fp[E]](t *testing.T) {
 	err = want.RandomSHA3(&r)
 	test.CheckNoErr(t, err, "RandomSHA3 failed")
 
+	if !slices.Equal(got, want) {
+		test.ReportError(t, got, want)
+	}
+
+	// A reader is allowed to return fewer bytes than requested.
+	r.Reset()
+	got = NewVec[V](4)
+	err = got.Random(iotest.OneByteReader(&r))
+	test.CheckNoErr(t, err, "Random failed")
 	if !slices.Equal(got, want) {
 		test.ReportError(t, got, want)
 	}
