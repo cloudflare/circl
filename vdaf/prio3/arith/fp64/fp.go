@@ -64,7 +64,7 @@ func (z *Fp) Random(r io.Reader) error {
 	var b [Size]byte
 	var ok bool
 	for range maxNumTries {
-		_, err := r.Read(b[:])
+		_, err := io.ReadFull(r, b[:])
 		if err != nil {
 			return err
 		}

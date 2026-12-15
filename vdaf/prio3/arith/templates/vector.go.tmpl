@@ -127,7 +127,7 @@ func (v Vec) Random(rnd io.Reader) error {
 forVec:
 	for i := range v {
 		for range maxNumTries {
-			_, err := rnd.Read(b[:])
+			_, err := io.ReadFull(rnd, b[:])
 			if err != nil {
 				return err
 			}
