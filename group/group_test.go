@@ -3,7 +3,9 @@ package group_test
 import (
 	"bytes"
 	"crypto/rand"
+	"encoding"
 	"fmt"
+	"io"
 	"math/big"
 	"testing"
 
@@ -33,6 +35,7 @@ func TestGroup(t *testing.T) {
 		t.Run(n+"/Scalar", func(tt *testing.T) { testScalar(tt, testTimes, g) })
 		t.Run(n+"/SetBigInt", func(tt *testing.T) { testSetBigInt(tt, g) })
 		t.Run(n+"/Generator", func(tt *testing.T) { testGenerator(tt, g) })
+		t.Run(n+"/Random", func(tt *testing.T) { testRandom(tt, g) })
 	}
 }
 
@@ -407,5 +410,39 @@ func testGenerator(t *testing.T, g group.Group) {
 	got := g.Generator()
 	if !got.IsEqual(want) {
 		test.ReportError(t, got, want)
+	}
+}
+
+// seqReader is a deterministic io.Reader: it emits an incrementing byte
+// sequence, so two fresh instances produce identical streams.
+type seqReader struct{ next byte }
+
+func (r *seqReader) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = r.next
+		r.next++
+	}
+	return len(p), nil
+}
+
+// testRandom pins the Random* methods to the randomness they are handed:
+// fed two identical deterministic readers they must return the same value.
+// It fails if an implementation draws from crypto/rand instead.
+func testRandom(t *testing.T, g group.Group) {
+	for _, v := range []struct {
+		name string
+		gen  func(io.Reader) encoding.BinaryMarshaler
+	}{
+		{"RandomElement", func(rd io.Reader) encoding.BinaryMarshaler { return g.RandomElement(rd) }},
+		{"RandomScalar", func(rd io.Reader) encoding.BinaryMarshaler { return g.RandomScalar(rd) }},
+		{"RandomNonZeroScalar", func(rd io.Reader) encoding.BinaryMarshaler { return g.RandomNonZeroScalar(rd) }},
+	} {
+		got, err := v.gen(&seqReader{}).MarshalBinary()
+		test.CheckNoErr(t, err, "MarshalBinary")
+		want, err := v.gen(&seqReader{}).MarshalBinary()
+		test.CheckNoErr(t, err, "MarshalBinary")
+		if !bytes.Equal(got, want) {
+			test.ReportError(t, got, want, v.name)
+		}
 	}
 }
