@@ -20,7 +20,10 @@ type cScheme struct {
 	curve ecdh.Curve
 }
 
-var p256Kem = &cScheme{ecdh.P256()}
+var (
+	p256Kem = &cScheme{ecdh.P256()}
+	p384Kem = &cScheme{ecdh.P384()}
+)
 
 func (sch cScheme) Name() string {
 	switch sch.curve {
