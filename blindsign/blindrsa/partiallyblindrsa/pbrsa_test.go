@@ -12,6 +12,7 @@ import (
 	"io"
 	"math/big"
 	"os"
+	"sync"
 	"testing"
 
 	"github.com/cloudflare/circl/blindsign/blindrsa/internal/keys"
@@ -111,6 +112,58 @@ func TestPBRSARoundTrip(t *testing.T) {
 	}
 	if sig == nil {
 		t.Fatal("nil signature output")
+	}
+}
+
+func TestVerifierHashNotShared(t *testing.T) {
+	key := loadStrongRSAKey()
+	verifier := NewVerifier(&key.PublicKey, crypto.SHA384)
+
+	// Hash must not hand out an instance the Verifier itself writes to, since
+	// two holders would then share one digest state.
+	first := verifier.Hash()
+	first.Write([]byte("absorbed by the first instance"))
+	second := verifier.Hash()
+	if bytes.Equal(first.Sum(nil), second.Sum(nil)) {
+		t.Fatal("Hash returned the same hash instance twice")
+	}
+}
+
+func TestPBRSAConcurrentBlind(t *testing.T) {
+	message := []byte("hello world")
+	metadata := []byte("metadata")
+	key := loadStrongRSAKey()
+
+	// One Verifier is parameterized only by the Signer public key and the hash
+	// function, so callers share it across requests. Blinding writes to a hash,
+	// and doing so on a per-Verifier instance raced between these goroutines.
+	verifier := NewVerifier(&key.PublicKey, crypto.SHA384)
+	signer, err := NewSigner(key, crypto.SHA384)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	errs := make([]error, 4)
+	var wg sync.WaitGroup
+	for i := range errs {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			for j := 0; j < 10; j++ {
+				_, runErr := runPBRSA(signer, verifier, message, metadata, rand.Reader)
+				if runErr != nil {
+					errs[i] = runErr
+					return
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
+
+	for i, runErr := range errs {
+		if runErr != nil {
+			t.Errorf("goroutine %d: %v", i, runErr)
+		}
 	}
 }
 
