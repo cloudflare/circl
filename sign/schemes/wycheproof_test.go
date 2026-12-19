@@ -132,13 +132,6 @@ func runSignGroup(t *testing.T, scheme sign.Scheme, tg *TestGroup) {
 	for i := range tg.Tests {
 		tc := &tg.Tests[i]
 
-		// TODO The standards don't require rejecting private keys
-		// 		with out of range s1/s2. Pending discussion on whether
-		//      we should reject them, we're skipping these testcases.
-		if slices.Contains(tc.Flags, "InvalidPrivateKey") {
-			continue
-		}
-
 		if skErr != nil {
 			if tc.Result != "invalid" { //nolint:goconst
 				t.Fatalf("%d: couldn't parse private key: %v", tc.ID, skErr)
