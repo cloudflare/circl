@@ -108,12 +108,18 @@ func (k dhKemBase) Encapsulate(pkr kem.PublicKey) (
 func (k dhKemBase) AuthEncapsulateDeterministically(
 	pkr kem.PublicKey, sks kem.PrivateKey, seed []byte,
 ) (ct, ss []byte, err error) {
+	if len(seed) != k.SeedSize() {
+		return nil, nil, kem.ErrSeedSize
+	}
 	return k.authEncap(pkr, sks, seed)
 }
 
 func (k dhKemBase) EncapsulateDeterministically(
 	pkr kem.PublicKey, seed []byte,
 ) (ct, ss []byte, err error) {
+	if len(seed) != k.SeedSize() {
+		return nil, nil, kem.ErrSeedSize
+	}
 	return k.encap(pkr, seed)
 }
 
