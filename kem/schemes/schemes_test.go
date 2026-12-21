@@ -185,6 +185,23 @@ func Example_schemes() {
 	// ML-KEM-512
 	// ML-KEM-768
 	// ML-KEM-1024
+	// NTRU-HPS-2048-677
+	// NTRU-HPS-4096-821
+	// NTRU-HPS-4096-1229
+	// NTRU-HRSS-701
+	// NTRU-HRSS-1373
+	// sntrup653
+	// sntrup761
+	// sntrup857
+	// sntrup953
+	// sntrup1013
+	// sntrup1277
+	// ntrulpr653
+	// ntrulpr761
+	// ntrulpr857
+	// ntrulpr953
+	// ntrulpr1013
+	// ntrulpr1277
 	// Kyber512-X25519
 	// Kyber768-X25519
 	// Kyber768-X448

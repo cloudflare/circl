@@ -14,6 +14,9 @@
 //
 //	FrodoKEM-640-SHAKE
 //	Kyber512, Kyber768, Kyber1024
+//	NTRU-HPS-2048-677, NTRU-HPS-4096-821, NTRU-HPS-4096-1229, NTRU-HRSS-701, NTRU-HRSS-1373
+//	sntrup653, sntrup761, sntrup857, sntrup953, sntrup1013, sntrup1277
+//	ntrulpr653, ntrulpr761, ntrulpr857, ntrulpr953, ntrulpr1013, ntrulpr1277
 package schemes
 
 import (
@@ -29,6 +32,23 @@ import (
 	"github.com/cloudflare/circl/kem/mlkem/mlkem1024"
 	"github.com/cloudflare/circl/kem/mlkem/mlkem512"
 	"github.com/cloudflare/circl/kem/mlkem/mlkem768"
+	"github.com/cloudflare/circl/kem/ntru/ntruhps2048677"
+	"github.com/cloudflare/circl/kem/ntru/ntruhps40961229"
+	"github.com/cloudflare/circl/kem/ntru/ntruhps4096821"
+	"github.com/cloudflare/circl/kem/ntru/ntruhrss1373"
+	"github.com/cloudflare/circl/kem/ntru/ntruhrss701"
+	"github.com/cloudflare/circl/kem/ntruprime/ntrulpr1013"
+	"github.com/cloudflare/circl/kem/ntruprime/ntrulpr1277"
+	"github.com/cloudflare/circl/kem/ntruprime/ntrulpr653"
+	"github.com/cloudflare/circl/kem/ntruprime/ntrulpr761"
+	"github.com/cloudflare/circl/kem/ntruprime/ntrulpr857"
+	"github.com/cloudflare/circl/kem/ntruprime/ntrulpr953"
+	"github.com/cloudflare/circl/kem/ntruprime/sntrup1013"
+	"github.com/cloudflare/circl/kem/ntruprime/sntrup1277"
+	"github.com/cloudflare/circl/kem/ntruprime/sntrup653"
+	"github.com/cloudflare/circl/kem/ntruprime/sntrup761"
+	"github.com/cloudflare/circl/kem/ntruprime/sntrup857"
+	"github.com/cloudflare/circl/kem/ntruprime/sntrup953"
 	"github.com/cloudflare/circl/kem/xwing"
 )
 
@@ -45,6 +65,23 @@ var allSchemes = [...]kem.Scheme{
 	mlkem512.Scheme(),
 	mlkem768.Scheme(),
 	mlkem1024.Scheme(),
+	ntruhps2048677.Scheme(),
+	ntruhps4096821.Scheme(),
+	ntruhps40961229.Scheme(),
+	ntruhrss701.Scheme(),
+	ntruhrss1373.Scheme(),
+	sntrup653.Scheme(),
+	sntrup761.Scheme(),
+	sntrup857.Scheme(),
+	sntrup953.Scheme(),
+	sntrup1013.Scheme(),
+	sntrup1277.Scheme(),
+	ntrulpr653.Scheme(),
+	ntrulpr761.Scheme(),
+	ntrulpr857.Scheme(),
+	ntrulpr953.Scheme(),
+	ntrulpr1013.Scheme(),
+	ntrulpr1277.Scheme(),
 	hybrid.Kyber512X25519(),
 	hybrid.Kyber768X25519(),
 	hybrid.Kyber768X448(),

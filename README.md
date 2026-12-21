@@ -23,7 +23,8 @@ top of their `doc.go` or main source file, the specific operations that are know
 leak timing information: [`group/`](./group), [`oprf/`](./oprf),
 [`blindsign/blindrsa/partiallyblindrsa/`](./blindsign/blindrsa/partiallyblindrsa),
 [`secretsharing/`](./secretsharing), [`tss/rsa/`](./tss/rsa), [`zk/dl/`](./zk/dl),
-[`zk/dleq/`](./zk/dleq), and [`ecc/p384/`](./ecc/p384).
+[`zk/dleq/`](./zk/dleq), [`ecc/p384/`](./ecc/p384), and
+[`kem/ntruprime/ntrulpr*`](./kem/ntruprime).
 
 ## Installation
 
@@ -96,6 +97,8 @@ Alternatively, look at the [Cloudflare Go](https://github.com/cloudflare/go/tree
  - [X-Wing](./kem/xwing) ([draft-connolly-cfrg-xwing-kem](https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/)).
  - [Kyber KEM](./kem/kyber): modes 512, 768, 1024 ([KYBER](https://pq-crystals.org/kyber/)).
  - [FrodoKEM](./kem/frodo): modes 640-SHAKE. ([FrodoKEM](https://frodokem.org/))
+ - [NTRU](./kem/ntru): HPS-2048-677, HPS-4096-821, HPS-4096-1229, HRSS-701, HRSS-1373 ([draft-fluhrer-cfrg-ntru](https://datatracker.ietf.org/doc/draft-fluhrer-cfrg-ntru/)).
+ - [NTRU Prime](./kem/ntruprime): sntrup and ntrulpr, sizes 653–1277 ([NTRU Prime](https://ntruprime.cr.yp.to/)).
  - [CSIDH](./dh/csidh): Post-Quantum Commutative Group Action ([CSIDH](https://csidh.isogeny.org/)).
  - (**insecure, deprecated**) ~~[SIDH/SIKE](./kem/sike)~~: Supersingular Key Encapsulation with primes p434, p503, p751 ([SIKE](https://sike.org/)).
 
