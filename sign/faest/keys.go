@@ -110,8 +110,15 @@ func (k PublicKey) Marshal(b *cryptobyte.Builder) error {
 //	key.Unmarshal(str) // returns true
 func (k *PublicKey) Unmarshal(s *cryptobyte.String) bool {
 	p := k.ID.params()
-	k.x, k.y = make([]byte, p.owfInSize()), make([]byte, p.owfOutSize())
-	return s.CopyBytes(k.x) && s.CopyBytes(k.y)
+	// Read the whole key before changing k, so that a failed read leaves
+	// the key as it was.
+	n := p.owfInSize()
+	b := make([]byte, n+p.owfOutSize())
+	if !s.CopyBytes(b) {
+		return false
+	}
+	k.x, k.y = b[:n:n], b[n:]
+	return true
 }
 
 // UnmarshalBinary recovers a [PublicKey] from a slice of bytes.
@@ -120,8 +127,18 @@ func (k *PublicKey) Unmarshal(s *cryptobyte.String) bool {
 //
 //	key := PublicKey{ID: FAEST_128s}
 //	key.UnmarshalBinary(bytes) // returns nil
-func (k *PublicKey) UnmarshalBinary(b []byte) error { return conv.UnmarshalBinary(k, b) }
-func (k PublicKey) MarshalBinary() ([]byte, error)  { return conv.MarshalBinary(k) }
+//
+// The key is left unchanged if the bytes are not those of a public key.
+func (k *PublicKey) UnmarshalBinary(b []byte) error {
+	tmp := PublicKey{ID: k.ID}
+	if err := conv.UnmarshalBinary(&tmp, b); err != nil {
+		return err
+	}
+	*k = tmp
+	return nil
+}
+
+func (k PublicKey) MarshalBinary() ([]byte, error) { return conv.MarshalBinary(k) }
 func (k PublicKey) Equal(x crypto.PublicKey) bool {
 	other, ok := x.(PublicKey)
 	return ok && k.ID == other.ID && bytes.Equal(k.x, other.x) && bytes.Equal(k.y, other.y)
@@ -170,9 +187,19 @@ func (k *PrivateKey) Unmarshal(s *cryptobyte.String) bool {
 //
 //	key := PrivateKey{ID: FAEST_128s}
 //	key.UnmarshalBinary(bytes) // returns nil
-func (k *PrivateKey) UnmarshalBinary(b []byte) error { return conv.UnmarshalBinary(k, b) }
-func (k PrivateKey) MarshalBinary() ([]byte, error)  { return conv.MarshalBinary(k) }
-func (k PrivateKey) Public() crypto.PublicKey        { return k.PublicKey() }
+//
+// The key is left unchanged if the bytes are not those of a private key.
+func (k *PrivateKey) UnmarshalBinary(b []byte) error {
+	tmp := PrivateKey{ID: k.ID}
+	if err := conv.UnmarshalBinary(&tmp, b); err != nil {
+		return err
+	}
+	*k = tmp
+	return nil
+}
+
+func (k PrivateKey) MarshalBinary() ([]byte, error) { return conv.MarshalBinary(k) }
+func (k PrivateKey) Public() crypto.PublicKey       { return k.PublicKey() }
 func (k PrivateKey) PublicKey() PublicKey {
 	return PublicKey{
 		x:  bytes.Clone(k.publicKey.x),

@@ -10,6 +10,7 @@ import (
 	"github.com/cloudflare/circl/internal/test"
 	"github.com/cloudflare/circl/sign"
 	"github.com/cloudflare/circl/sign/faest"
+	"golang.org/x/crypto/cryptobyte"
 )
 
 var allIDs = []faest.ID{
@@ -66,16 +67,33 @@ func TestKeys(t *testing.T) {
 				t.Fatal("keys changed by marshaling")
 			}
 
-			// Keys of the wrong size are rejected.
+			// Keys of the wrong size are rejected. The longer ones start
+			// with another key, which must not be kept.
+			otherPub, otherPriv := bytes.Clone(pubBytes), bytes.Clone(privBytes)
+			otherPub[0] ^= 1
+			otherPriv[0] ^= 1
 			test.CheckIsErr(t, pub2.UnmarshalBinary(pubBytes[1:]), "short public key")
-			test.CheckIsErr(t, pub2.UnmarshalBinary(append(pubBytes, 0)), "long public key")
+			test.CheckIsErr(t, pub2.UnmarshalBinary(append(otherPub, 0)), "long public key")
 			test.CheckIsErr(t, priv2.UnmarshalBinary(privBytes[1:]), "short private key")
-			test.CheckIsErr(t, priv2.UnmarshalBinary(append(privBytes, 0)), "long private key")
+			test.CheckIsErr(t, priv2.UnmarshalBinary(append(otherPriv, 0)), "long private key")
 
 			// A secret key with its two low bits set is not valid.
 			bad := bytes.Clone(privBytes)
 			bad[len(bad)-secretKeySize(id)] |= 3
 			test.CheckIsErr(t, priv2.UnmarshalBinary(bad), "invalid private key")
+
+			// A failed import leaves the key as it was.
+			short := cryptobyte.String(pubBytes[1:])
+			if pub2.Unmarshal(&short) {
+				t.Fatal("short public key accepted")
+			}
+			short = cryptobyte.String(privBytes[1:])
+			if priv2.Unmarshal(&short) {
+				t.Fatal("short private key accepted")
+			}
+			if !pub2.Equal(pub) || !priv2.Equal(priv) || !priv2.PublicKey().Equal(pub) {
+				t.Fatal("failed import changed the key")
+			}
 
 			// Keys of different parameter sets are different.
 			other := allIDs[int(id)%len(allIDs)]
