@@ -115,6 +115,10 @@ func (suite Suite) NewSender(pkR kem.PublicKey, info []byte) (*Sender, error) {
 // Returns the Sealer and corresponding encapsulated key.
 func (s *Sender) Setup(rnd io.Reader) (enc []byte, seal Sealer, err error) {
 	s.modeID = modeBase
+	s.skS = nil
+	s.pkS = nil
+	s.psk = nil
+	s.pskID = nil
 	return s.allSetup(rnd)
 }
 
@@ -124,6 +128,10 @@ func (s *Sender) SetupAuth(rnd io.Reader, skS kem.PrivateKey) (
 	enc []byte, seal Sealer, err error,
 ) {
 	s.modeID = modeAuth
+	s.skS = nil
+	s.pkS = nil
+	s.psk = nil
+	s.pskID = nil
 	s.state.skS = skS
 	return s.allSetup(rnd)
 }
@@ -134,6 +142,10 @@ func (s *Sender) SetupPSK(rnd io.Reader, psk, pskID []byte) (
 	enc []byte, seal Sealer, err error,
 ) {
 	s.modeID = modePSK
+	s.skS = nil
+	s.pkS = nil
+	s.psk = nil
+	s.pskID = nil
 	s.state.psk = psk
 	s.state.pskID = pskID
 	return s.allSetup(rnd)
@@ -145,6 +157,10 @@ func (s *Sender) SetupAuthPSK(rnd io.Reader, skS kem.PrivateKey, psk, pskID []by
 	enc []byte, seal Sealer, err error,
 ) {
 	s.modeID = modeAuthPSK
+	s.skS = nil
+	s.pkS = nil
+	s.psk = nil
+	s.pskID = nil
 	s.state.skS = skS
 	s.state.psk = psk
 	s.state.pskID = pskID
@@ -170,6 +186,10 @@ func (suite Suite) NewReceiver(skR kem.PrivateKey, info []byte) (
 func (r *Receiver) Setup(enc []byte) (Opener, error) {
 	r.modeID = modeBase
 	r.enc = enc
+	r.skS = nil
+	r.pkS = nil
+	r.psk = nil
+	r.pskID = nil
 	return r.allSetup()
 }
 
@@ -178,6 +198,10 @@ func (r *Receiver) Setup(enc []byte) (Opener, error) {
 func (r *Receiver) SetupAuth(enc []byte, pkS kem.PublicKey) (Opener, error) {
 	r.modeID = modeAuth
 	r.enc = enc
+	r.skS = nil
+	r.pkS = nil
+	r.psk = nil
+	r.pskID = nil
 	r.state.pkS = pkS
 	return r.allSetup()
 }
@@ -188,6 +212,10 @@ func (r *Receiver) SetupAuth(enc []byte, pkS kem.PublicKey) (Opener, error) {
 func (r *Receiver) SetupPSK(enc, psk, pskID []byte) (Opener, error) {
 	r.modeID = modePSK
 	r.enc = enc
+	r.skS = nil
+	r.pkS = nil
+	r.psk = nil
+	r.pskID = nil
 	r.state.psk = psk
 	r.state.pskID = pskID
 	return r.allSetup()
@@ -201,6 +229,10 @@ func (r *Receiver) SetupAuthPSK(
 ) (Opener, error) {
 	r.modeID = modeAuthPSK
 	r.enc = enc
+	r.skS = nil
+	r.pkS = nil
+	r.psk = nil
+	r.pskID = nil
 	r.state.psk = psk
 	r.state.pskID = pskID
 	r.state.pkS = pkS
