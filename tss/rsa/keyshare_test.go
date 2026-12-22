@@ -144,6 +144,55 @@ func TestMarshallKeyShare(t *testing.T) {
 	unmarshalKeyShareTest(t, []byte{0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1})
 }
 
+func TestUnmarshalKeyShareTrailingData(t *testing.T) {
+	for _, share := range []KeyShare{
+		{si: big.NewInt(10), twoDeltaSi: big.NewInt(20), Index: 3, Threshold: 3, Players: 5},
+		{si: big.NewInt(10), twoDeltaSi: nil, Index: 3, Threshold: 3, Players: 5},
+	} {
+		good, err := share.MarshalBinary()
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		bad := append(append([]byte{}, good...), 0xFF, 0xAA)
+		var out KeyShare
+		if err := out.UnmarshalBinary(bad); err == nil {
+			t.Fatalf("unmarshal accepted %d trailing bytes (twoDeltaSi nil=%v)", len(bad)-len(good), share.twoDeltaSi == nil)
+		}
+	}
+}
+
+func TestUnmarshalKeyShareAbsentTwoDeltaSiLength(t *testing.T) {
+	share := KeyShare{si: big.NewInt(10), twoDeltaSi: nil, Index: 3, Threshold: 3, Players: 5}
+	good, err := share.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var out KeyShare
+	if err := out.UnmarshalBinary(good); err != nil {
+		t.Fatalf("unmarshal rejected a valid encoding: %v", err)
+	}
+
+	// The twoDeltaSiLen field is always written, so dropping it must fail.
+	for _, cut := range []int{1, 2} {
+		if err := out.UnmarshalBinary(good[:len(good)-cut]); err == nil {
+			t.Fatalf("unmarshal accepted an encoding missing %d byte(s) of twoDeltaSiLen", cut)
+		}
+	}
+
+	// A non-zero length for an absent twoDeltaSi must be rejected, both with
+	// and without the bytes that the length claims.
+	bad := append([]byte{}, good...)
+	binary.BigEndian.PutUint16(bad[len(bad)-2:], 2)
+	if err := out.UnmarshalBinary(bad); err == nil {
+		t.Fatal("unmarshal accepted a non-zero twoDeltaSiLen for an absent twoDeltaSi")
+	}
+	if err := out.UnmarshalBinary(append(bad, 0x01, 0x02)); err == nil {
+		t.Fatal("unmarshal accepted twoDeltaSi bytes while twoDeltaSiNil is false")
+	}
+}
+
 func TestUnmarshalKeyShareBoundsWrap(t *testing.T) {
 	for _, siLen := range []uint16{math.MaxUint16 - 7, math.MaxUint16 - 1, math.MaxUint16} {
 		data := make([]byte, 8+int(siLen))

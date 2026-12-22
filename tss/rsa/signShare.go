@@ -85,8 +85,8 @@ func (s *SignShare) UnmarshalBinary(data []byte) error {
 		return fmt.Errorf("rsa_threshold: signshare unmarshalKeyShareTest failed: xi is a required field but xiLen was 0")
 	}
 
-	if len(data[8:]) < xiLen {
-		return fmt.Errorf("rsa_threshold: signshare unmarshalKeyShareTest failed: data length was too short for reading xi, needed: %d found: %d", xiLen, len(data[8:]))
+	if len(data[8:]) != xiLen {
+		return fmt.Errorf("rsa_threshold: signshare unmarshal failed: expected %d bytes for xi, found %d (malformed length or trailing data)", xiLen, len(data[8:]))
 	}
 
 	xi := big.Int{}

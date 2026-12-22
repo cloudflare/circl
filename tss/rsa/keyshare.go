@@ -134,20 +134,30 @@ func (kshare *KeyShare) UnmarshalBinary(data []byte) error {
 
 	isNil := data[8+siLen]
 
+	// twoDeltaSiLen is always present in the encoding (see MarshalBinary),
+	// even when twoDeltaSi itself is absent.
+	if len(data[8+siLen+1:]) < 2 {
+		return fmt.Errorf("rsa_threshold: keyshare unmarshal failed: data length was too short for reading twoDeltaSiLen length")
+	}
+
+	twoDeltaSiLen := int(binary.BigEndian.Uint16(data[8+siLen+1 : 8+siLen+3]))
+
 	var twoDeltaSi *big.Int
+	end := 8 + siLen + 3
 
 	if isNil != 0 {
-		if len(data[8+siLen+1:]) < 2 {
-			return fmt.Errorf("rsa_threshold: keyshare unmarshalKeyShareTest failed: data length was too short for reading twoDeltaSiLen length")
-		}
-
-		twoDeltaSiLen := int(binary.BigEndian.Uint16(data[8+siLen+1 : 8+siLen+3]))
-
 		if len(data[8+siLen+3:]) < twoDeltaSiLen {
-			return fmt.Errorf("rsa_threshold: keyshare unmarshalKeyShareTest failed: data length was too short for reading twoDeltaSi, needed: %d found: %d", twoDeltaSiLen, len(data[8+siLen+3:]))
+			return fmt.Errorf("rsa_threshold: keyshare unmarshal failed: data length was too short for reading twoDeltaSi, needed: %d found: %d", twoDeltaSiLen, len(data[8+siLen+3:]))
 		}
 
 		twoDeltaSi = new(big.Int).SetBytes(data[8+siLen+3 : 8+siLen+3+twoDeltaSiLen])
+		end = 8 + siLen + 3 + twoDeltaSiLen
+	} else if twoDeltaSiLen != 0 {
+		return fmt.Errorf("rsa_threshold: keyshare unmarshal failed: twoDeltaSi absent but twoDeltaSiLen is %d", twoDeltaSiLen)
+	}
+
+	if len(data) != end {
+		return fmt.Errorf("rsa_threshold: keyshare unmarshal failed: unexpected trailing data, expected %d bytes got %d", end, len(data))
 	}
 
 	kshare.Players = uint(players)
