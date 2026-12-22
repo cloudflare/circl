@@ -85,3 +85,64 @@ func TestXof(t *testing.T) {
 	})
 	test.CheckNoErr(t, err, "must panic")
 }
+
+func TestCloneAfterRead(t *testing.T) {
+	for i, v := range allVectors {
+		X := v.id.New()
+		_, err := X.Write([]byte(v.in))
+		test.CheckNoErr(t, err, "error on xof.Write")
+		want, err := hex.DecodeString(v.out)
+		test.CheckNoErr(t, err, "error decoding vector")
+
+		prefix := make([]byte, 3)
+		_, err = io.ReadFull(X, prefix)
+		test.CheckNoErr(t, err, "error on prefix read")
+		if !bytes.Equal(prefix, want[:len(prefix)]) {
+			test.ReportError(t, prefix, want[:len(prefix)], i, v.id)
+		}
+
+		clone := X.Clone()
+		next := make([]byte, 2)
+		_, err = io.ReadFull(X, next)
+		test.CheckNoErr(t, err, "error on original read")
+		if !bytes.Equal(next, want[len(prefix):len(prefix)+len(next)]) {
+			test.ReportError(t, next, want[len(prefix):len(prefix)+len(next)], i, v.id)
+		}
+
+		got := make([]byte, len(want)-len(prefix))
+		_, err = io.ReadFull(clone, got)
+		test.CheckNoErr(t, err, "error on clone read")
+		if !bytes.Equal(got, want[len(prefix):]) {
+			test.ReportError(t, got, want[len(prefix):], i, v.id)
+		}
+
+		got = make([]byte, len(want)-len(prefix)-len(next))
+		_, err = io.ReadFull(X, got)
+		test.CheckNoErr(t, err, "error continuing original")
+		if !bytes.Equal(got, want[len(prefix)+len(next):]) {
+			test.ReportError(t, got, want[len(prefix)+len(next):], i, v.id)
+		}
+	}
+}
+
+func TestResetAfterRead(t *testing.T) {
+	for i, v := range allVectors {
+		X := v.id.New()
+		_, err := X.Write([]byte("discarded input"))
+		test.CheckNoErr(t, err, "error on xof.Write")
+		_, err = io.ReadFull(X, make([]byte, 3))
+		test.CheckNoErr(t, err, "error on discarded read")
+
+		X.Reset()
+		_, err = X.Write([]byte(v.in))
+		test.CheckNoErr(t, err, "error writing after reset")
+		got := make([]byte, v.outLen)
+		_, err = io.ReadFull(X, got)
+		test.CheckNoErr(t, err, "error reading after reset")
+		want, err := hex.DecodeString(v.out)
+		test.CheckNoErr(t, err, "error decoding vector")
+		if !bytes.Equal(got, want) {
+			test.ReportError(t, got, want, i, v.id)
+		}
+	}
+}
