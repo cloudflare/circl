@@ -22,6 +22,10 @@ func TestExpander(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if len(fileNames) == 0 {
+		t.Fatal("no test vectors found matching ./testdata/*.json.gz")
+	}
+
 	for _, fileName := range fileNames {
 		input, err := test.ReadGzip(fileName)
 		if err != nil {
