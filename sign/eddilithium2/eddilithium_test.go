@@ -1,6 +1,7 @@
 package eddilithium2_test
 
 import (
+	"crypto"
 	"encoding/binary"
 	"testing"
 
@@ -105,5 +106,25 @@ func TestPublicFromPrivate(t *testing.T) {
 		if pkb1 != pkb2 {
 			t.Fatal()
 		}
+	}
+}
+
+func TestCryptoSigner(t *testing.T) {
+	var seed [eddilithium2.SeedSize]byte
+	pk, sk := eddilithium2.NewKeyFromSeed(&seed)
+	msg := []byte("test message")
+
+	for _, opts := range []crypto.SignerOpts{nil, crypto.Hash(0)} {
+		sig, err := sk.Sign(nil, msg, opts)
+		if err != nil {
+			t.Fatalf("Sign with opts=%v failed: %v", opts, err)
+		}
+		if !eddilithium2.Verify(pk, msg, sig) {
+			t.Fatalf("Verify failed for opts=%v", opts)
+		}
+	}
+
+	if _, err := sk.Sign(nil, msg, crypto.SHA256); err == nil {
+		t.Fatal("expected error when signing with non-zero HashFunc")
 	}
 }
