@@ -206,7 +206,7 @@ func (pk *PublicKey) Equal(other crypto.PublicKey) bool {
 // Sign signs the given message.
 //
 // opts.HashFunc() must return zero, which can be achieved by passing
-// crypto.Hash(0) for opts.  rand is ignored.  Will only return an error
+// crypto.Hash(0) or nil for opts.  rand is ignored.  Will only return an error
 // if opts.HashFunc() is non-zero.
 //
 // This function is used to make PrivateKey implement the crypto.Signer
@@ -217,7 +217,7 @@ func (sk *PrivateKey) Sign(
 ) (signature []byte, err error) {
 	var sig [SignatureSize]byte
 
-	if opts.HashFunc() != crypto.Hash(0) {
+	if opts != nil && opts.HashFunc() != crypto.Hash(0) {
 		return nil, errors.New("eddilithium3: cannot sign hashed message")
 	}
 
