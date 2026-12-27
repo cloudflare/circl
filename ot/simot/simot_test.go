@@ -7,6 +7,7 @@ package simot
 import (
 	"bytes"
 	"crypto/rand"
+	"strings"
 	"testing"
 
 	"github.com/cloudflare/circl/group"
@@ -225,6 +226,80 @@ func benchmarkSimOTRound(b *testing.B, myGroup group.Group) {
 	equal0 := bytes.Compare(sender.m0, receiver.mc)
 	if equal0 != 0 {
 		b.Error("Receiver decryption failed")
+	}
+}
+
+// TestReturns exercises the public accessors (Returnmc, Returne0e1, Returnm0m1).
+// The existing tests read the private result fields directly, so these accessors
+// had 0% coverage; external consumers of this package can only obtain the
+// protocol results through these methods.
+
+func TestReturns(t *testing.T) {
+	for _, choice := range []int{0, 1} {
+		var sender Sender
+		var receiver Receiver
+		g := group.P256
+
+		// Messages must be equal length: e0 and e1 are checked for
+		// matching lengths in Round3Receiver.
+		m0 := []byte("hello, i am message zero")
+		m1 := []byte("hello, i am message one ")
+		if len(m0) != len(m1) {
+			t.Fatal("test inputs must be equal length")
+		}
+
+		A := sender.InitSender(g, m0, m1, 0)
+		B := receiver.Round1Receiver(g, choice, 0, A)
+		e0, e1 := sender.Round2Sender(B)
+		errDec := receiver.Round3Receiver(e0, e1, receiver.c)
+		if errDec != nil {
+			t.Fatal(errDec)
+		}
+
+		// Obtain the result the same way an external package would.
+		mc := receiver.Returnmc()
+		want := m1
+		if choice == 0 {
+			want = m0
+		}
+		if !bytes.Equal(mc, want) {
+			t.Errorf("choice=%d: Returnmc returned the wrong message", choice)
+		}
+
+		gotE0, gotE1 := sender.Returne0e1()
+		if !bytes.Equal(gotE0, e0) || !bytes.Equal(gotE1, e1) {
+			t.Errorf("choice=%d: Returne0e1 returned values differing from Round2Sender output", choice)
+		}
+
+		gotM0, gotM1 := sender.Returnm0m1()
+		if !bytes.Equal(gotM0, m0) || !bytes.Equal(gotM1, m1) {
+			t.Errorf("choice=%d: Returnm0m1 returned values differing from InitSender input", choice)
+		}
+	}
+}
+
+// TestRound3ReceiverRejectsShortCiphertext truncates e0 so the two ciphertexts
+// differ in length, exercising the input validation at the top of
+// Round3Receiver. A malicious or buggy sender could send ciphertexts of
+// unequal length, which would break the constant-time selection logic
+// (subtle.ConstantTimeCopy needs equal-length buffers).
+func TestRound3ReceiverRejectsShortCiphertext(t *testing.T) {
+	var sender Sender
+	var receiver Receiver
+	g := group.P256
+
+	m0 := []byte("hello, i am message zero")
+	m1 := []byte("hello, i am message one ")
+
+	A := sender.InitSender(g, m0, m1, 0)
+	B := receiver.Round1Receiver(g, 0, 0, A)
+	e0, e1 := sender.Round2Sender(B)
+
+	// Drop one byte from e0 so that len(e0) != len(e1).
+	e0short := e0[:len(e0)-1]
+	err := receiver.Round3Receiver(e0short, e1, 0)
+	if err == nil || !strings.Contains(err.Error(), "different lengths") {
+		t.Fatalf("expected ciphertext-length error, got: %v", err)
 	}
 }
 
