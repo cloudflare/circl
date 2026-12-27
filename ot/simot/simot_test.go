@@ -6,6 +6,8 @@ package simot
 
 import (
 	"bytes"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/rand"
 	"strings"
 	"testing"
@@ -300,6 +302,39 @@ func TestRound3ReceiverRejectsShortCiphertext(t *testing.T) {
 	err := receiver.Round3Receiver(e0short, e1, 0)
 	if err == nil || !strings.Contains(err.Error(), "different lengths") {
 		t.Fatalf("expected ciphertext-length error, got: %v", err)
+	}
+}
+
+// TestAESDecGCMRejectsShortCiphertext feeds aesDecGCM a ciphertext shorter
+// than the GCM nonce size, exercising the early rejection at the top of
+// aesDecGCM.
+
+func TestAESDecGCMRejectsShortCiphertext(t *testing.T) {
+	key := make([]byte, keyLength)
+	if _, errRand := rand.Read(key); errRand != nil {
+		t.Fatal(errRand)
+	}
+
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	aesgcm, err := cipher.NewGCM(block)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// One byte below the nonce size must be rejected before Open runs.
+	short := make([]byte, aesgcm.NonceSize()-1)
+	plaintext, err := aesDecGCM(key, short)
+	if err == nil {
+		t.Fatal("aesDecGCM accepted a ciphertext shorter than the nonce size")
+	}
+	if !strings.Contains(err.Error(), "ciphertext too short") {
+		t.Fatalf("expected \"ciphertext too short\" error, got: %v", err)
+	}
+	if plaintext != nil {
+		t.Fatalf("expected nil plaintext, got %d bytes", len(plaintext))
 	}
 }
 
