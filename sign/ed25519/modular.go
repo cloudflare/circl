@@ -128,7 +128,13 @@ func red512(x *[8]uint64, full bool) {
 	r0, c0 = bits.Sub64(r0, s0, 0)
 	r1, c1 = bits.Sub64(r1, s1, c0)
 	r2, c2 = bits.Sub64(r2, s2, c1)
-	r3, _ = bits.Sub64(r3, 0, c2)
+	r3, c3 = bits.Sub64(r3, 0, c2)
+
+	m := -c3
+	r0, c0 = bits.Add64(r0, m&ell0, 0)
+	r1, c1 = bits.Add64(r1, m&ell1, c0)
+	r2, c2 = bits.Add64(r2, 0, c1)
+	r3, _ = bits.Add64(r3, m&(uint64(1)<<60), c2)
 
 	x[0], x[1], x[2], x[3] = r0, r1, r2, r3
 }
