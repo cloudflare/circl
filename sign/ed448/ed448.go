@@ -149,10 +149,15 @@ func (priv PrivateKey) Sign(
 		scheme = o.Scheme
 	}
 
+	var hash crypto.Hash
+	if opts != nil {
+		hash = opts.HashFunc()
+	}
+
 	switch true {
-	case scheme == ED448 && opts.HashFunc() == crypto.Hash(0):
+	case scheme == ED448 && hash == crypto.Hash(0):
 		return Sign(priv, message, ctx), nil
-	case scheme == ED448Ph && opts.HashFunc() == crypto.Hash(0):
+	case scheme == ED448Ph && hash == crypto.Hash(0):
 		return SignPh(priv, message, ctx), nil
 	default:
 		return nil, errors.New("ed448: bad hash algorithm")
@@ -355,10 +360,15 @@ func VerifyAny(public PublicKey, message, signature []byte, opts crypto.SignerOp
 		scheme = o.Scheme
 	}
 
+	var hash crypto.Hash
+	if opts != nil {
+		hash = opts.HashFunc()
+	}
+
 	switch true {
-	case scheme == ED448 && opts.HashFunc() == crypto.Hash(0):
+	case scheme == ED448 && hash == crypto.Hash(0):
 		return Verify(public, message, signature, ctx)
-	case scheme == ED448Ph && opts.HashFunc() == crypto.Hash(0):
+	case scheme == ED448Ph && hash == crypto.Hash(0):
 		return VerifyPh(public, message, signature, ctx)
 	default:
 		return false
