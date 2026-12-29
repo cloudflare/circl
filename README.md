@@ -139,7 +139,7 @@ Alternatively, look at the [Cloudflare Go](https://github.com/cloudflare/go/tree
 |:---:|
 
  - Fp25519, Fp448, Fp511, Fp434, Fp503, Fp751.
- - Fp381, and its quadratic, sextic and twelveth extensions.
+ - Fp381, and its quadratic, sextic and twelfth extensions.
  - Polynomials in monomial and Lagrange basis.
 
 | Elliptic Curves |

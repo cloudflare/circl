@@ -62,10 +62,10 @@ func gen(field, fileNameBase string, values interface{}) {
 		panic("bad template execution")
 	}
 
-	// Formating output code
+	// Formatting output code
 	code, err := format.Source(buf.Bytes())
 	if err != nil {
-		panic("error formating code")
+		panic("error formatting code")
 	}
 
 	// name of the output .go file

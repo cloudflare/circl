@@ -11,7 +11,7 @@
 // two groups: G1 or G2, which correspond to the input domain of a pairing
 // function e(G1,G2) -> Gt.
 // Thus, choosing keys in G1 implies that signature values are internally
-// represented in G2; or viceversa. Use the types KeyG1SigG2 or KeyG2SigG1
+// represented in G2; or vice versa. Use the types KeyG1SigG2 or KeyG2SigG1
 // to express this preference.
 //
 // # Serialization

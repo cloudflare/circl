@@ -190,7 +190,7 @@ func VecLDeriveUniformLeGamma1(v *VecL, seed *[64]byte, nonce uint16) {
 	}
 }
 
-// Sample p uniformly with coefficients in (-γ₁,…,γK1s] using the
+// Sample p uniformly with coefficients in (-γ₁,…,γ₁] using the
 // given seed and nonce.
 //
 // p will be normalized.

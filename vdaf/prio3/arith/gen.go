@@ -161,7 +161,7 @@ func main() {
 			code := buf.Bytes()
 			code, err = format.Source(code)
 			if err != nil {
-				panic("error formating code")
+				panic("error formatting code")
 			}
 
 			res := string(code)
