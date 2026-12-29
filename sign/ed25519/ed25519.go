@@ -168,12 +168,17 @@ func (priv PrivateKey) Sign(
 		scheme = o.Scheme
 	}
 
+	var hash crypto.Hash
+	if opts != nil {
+		hash = opts.HashFunc()
+	}
+
 	switch true {
-	case scheme == ED25519 && opts.HashFunc() == crypto.Hash(0):
+	case scheme == ED25519 && hash == crypto.Hash(0):
 		return Sign(priv, message), nil
-	case scheme == ED25519Ph && opts.HashFunc() == crypto.SHA512:
+	case scheme == ED25519Ph && hash == crypto.SHA512:
 		return SignPh(priv, message, ctx), nil
-	case scheme == ED25519Ctx && opts.HashFunc() == crypto.Hash(0) && len(ctx) > 0:
+	case scheme == ED25519Ctx && hash == crypto.Hash(0) && len(ctx) > 0:
 		return SignWithCtx(priv, message, ctx), nil
 	default:
 		return nil, errors.New("ed25519: bad hash algorithm")
@@ -385,12 +390,17 @@ func VerifyAny(public PublicKey, message, signature []byte, opts crypto.SignerOp
 		scheme = o.Scheme
 	}
 
+	var hash crypto.Hash
+	if opts != nil {
+		hash = opts.HashFunc()
+	}
+
 	switch true {
-	case scheme == ED25519 && opts.HashFunc() == crypto.Hash(0):
+	case scheme == ED25519 && hash == crypto.Hash(0):
 		return Verify(public, message, signature)
-	case scheme == ED25519Ph && opts.HashFunc() == crypto.SHA512:
+	case scheme == ED25519Ph && hash == crypto.SHA512:
 		return VerifyPh(public, message, signature, ctx)
-	case scheme == ED25519Ctx && opts.HashFunc() == crypto.Hash(0) && len(ctx) > 0:
+	case scheme == ED25519Ctx && hash == crypto.Hash(0) && len(ctx) > 0:
 		return VerifyWithCtx(public, message, signature, ctx)
 	default:
 		return false

@@ -323,3 +323,18 @@ func ExampleSignPh() {
 	fmt.Println(ok)
 	// Output: true
 }
+
+func TestSignVerifyNilOpts(t *testing.T) {
+	pub, priv, err := ed448.GenerateKey(nil)
+	if err != nil {
+		t.Fatalf("GenerateKey failed: %v", err)
+	}
+	msg := []byte("test nil signer opts")
+	sig, err := priv.Sign(nil, msg, nil)
+	if err != nil {
+		t.Fatalf("Sign with nil opts failed: %v", err)
+	}
+	if !ed448.VerifyAny(pub, msg, sig, nil) {
+		t.Fatal("VerifyAny with nil opts returned false for valid signature")
+	}
+}
