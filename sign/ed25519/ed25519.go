@@ -149,6 +149,8 @@ func (pub PublicKey) Equal(x crypto.PublicKey) bool {
 // This function is compatible with crypto.ed25519 and also supports the
 // three signature variants defined in RFC-8032, namely Ed25519 (or pure
 // EdDSA), Ed25519Ph, and Ed25519Ctx.
+// Passing nil for opts is equivalent to crypto.Hash(0) and selects pure
+// EdDSA with an empty context.
 // The opts.HashFunc() must return zero to specify either Ed25519 or Ed25519Ctx
 // variant. This can be achieved by passing crypto.Hash(0) as the value for
 // opts.
@@ -377,6 +379,8 @@ func verify(public PublicKey, message, signature, ctx []byte, preHash bool) bool
 // signature, or when the public key cannot be decoded.
 // This function supports all the three signature variants defined in RFC-8032,
 // namely Ed25519 (or pure EdDSA), Ed25519Ph, and Ed25519Ctx.
+// Passing nil for opts is equivalent to crypto.Hash(0) and selects pure
+// EdDSA with an empty context.
 // The opts.HashFunc() must return zero to specify either Ed25519 or Ed25519Ctx
 // variant. This can be achieved by passing crypto.Hash(0) as the value for opts.
 // The opts.HashFunc() must return SHA512 to specify the Ed25519Ph variant.

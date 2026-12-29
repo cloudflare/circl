@@ -1,6 +1,7 @@
 package ed25519_test
 
 import (
+	"bytes"
 	"testing"
 
 	"github.com/cloudflare/circl/sign/ed25519"
@@ -111,6 +112,9 @@ func TestSignVerifyNilOpts(t *testing.T) {
 	sig, err := priv.Sign(nil, msg, nil)
 	if err != nil {
 		t.Fatalf("Sign with nil opts failed: %v", err)
+	}
+	if !bytes.Equal(sig, ed25519.Sign(priv, msg)) {
+		t.Fatal("Sign with nil opts differs from pure Ed25519")
 	}
 	if !ed25519.VerifyAny(pub, msg, sig, nil) {
 		t.Fatal("VerifyAny with nil opts returned false for valid signature")
