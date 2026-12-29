@@ -40,7 +40,7 @@ func NewPreHashWithHash(h crypto.Hash) (*PreHash, error) {
 		crypto.SHA3_512:   10,
 	}
 
-	if int(h) >= len(hash2oid) {
+	if uint(h) >= uint(len(hash2oid)) {
 		return nil, ErrPreHash
 	}
 
