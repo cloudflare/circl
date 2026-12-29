@@ -161,7 +161,7 @@ func bitflip(i int, a, b, t Op) {
 }
 
 func invNttAVX2() {
-	// This AVX2-optimized inverse NTT is close, but more disimilar from
+	// This AVX2-optimized inverse NTT is close, but more dissimilar from
 	// the generic inverse NTT, then the AVX2-optimized forward NTT is
 	// from the generic.
 	//

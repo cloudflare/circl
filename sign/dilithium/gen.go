@@ -191,7 +191,7 @@ func generate(templ, out string, nistOnly bool) {
 
 		res, err := format.Source(buf.Bytes())
 		if err != nil {
-			panic("error formating code")
+			panic("error formatting code")
 		}
 
 		offset := strings.Index(string(res), TemplateWarning)

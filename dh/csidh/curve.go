@@ -96,7 +96,7 @@ func xMul(kP, P *point, co *coeff, k *fp) {
 	A := point{x: co.a, z: co.c}
 	R := *P
 
-	// Precompyte A24 = (A+2C:4C) => (A24.x = A.x+2A.z; A24.z = 4*A.z)
+	// Precompute A24 = (A+2C:4C) => (A24.x = A.x+2A.z; A24.z = 4*A.z)
 	addRdc(&A24.a, &co.c, &co.c)
 	addRdc(&A24.a, &A24.a, &co.a)
 	mulRdc(&A24.c, &co.c, &four)

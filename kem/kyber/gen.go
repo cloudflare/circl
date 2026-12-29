@@ -78,10 +78,10 @@ func generatePackageFiles() {
 			panic(err)
 		}
 
-		// Formating output code
+		// Formatting output code
 		code, err := format.Source(buf.Bytes())
 		if err != nil {
-			panic(fmt.Sprintf("error formating code: %v", err))
+			panic(fmt.Sprintf("error formatting code: %v", err))
 		}
 
 		res := string(code)

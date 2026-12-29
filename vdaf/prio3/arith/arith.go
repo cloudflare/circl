@@ -75,7 +75,7 @@ type Fp[E Elt] interface {
 // NewVec returns a vector of length n with all elements set to zero.
 func NewVec[V Vec[V, E], E Elt](n uint) V { return make(V, n) }
 
-// Vec lists the funtionality of a vector of field elements.
+// Vec lists the functionality of a vector of field elements.
 type Vec[Vec ~[]E, E Elt] interface {
 	~[]E
 	// Size returns the number of bytes to encode the vector.
@@ -118,7 +118,7 @@ type Vec[Vec ~[]E, E Elt] interface {
 // to zero.
 func NewPoly[P Poly[P, E], E Elt](degree uint) P { return make(P, degree+1) }
 
-// Poly lists the funtionality of polynomials with coefficients in a field.
+// Poly lists the functionality of polynomials with coefficients in a field.
 type Poly[Poly ~[]E, E Elt] interface {
 	~[]E
 	// AddAssing calculates z = z + x.

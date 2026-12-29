@@ -82,10 +82,10 @@ func generateParamsFiles() {
 			panic(err)
 		}
 
-		// Formating output code
+		// Formatting output code
 		code, err := format.Source(buf.Bytes())
 		if err != nil {
-			panic("error formating code")
+			panic("error formatting code")
 		}
 
 		res := string(code)

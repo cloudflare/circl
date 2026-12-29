@@ -146,7 +146,7 @@ func (g *G1) cmov(P *G1, b int) {
 	(&g.z).CMov(&g.z, &P.z, b)
 }
 
-// sigma is an edomorphism defined by (x, y) → (βx, y) for some β ∈ Fp of
+// sigma is an endomorphism defined by (x, y) → (βx, y) for some β ∈ Fp of
 // multiplicative order 3.
 func (g *G1) sigma(P *G1) { *g = *P; g.x.Mul(&g.x, &g1Sigma.beta0) }
 

@@ -172,7 +172,7 @@ func TestEqualAttributesKey(t *testing.T) {
 		t.Fatalf("error generating attribute keys: %s", err)
 	}
 	if a.Equal(b) {
-		t.Fatalf("shouldnt be equal")
+		t.Fatalf("shouldn't be equal")
 	}
 
 	// deep copy
@@ -197,7 +197,7 @@ func TestEqualAttributesKey(t *testing.T) {
 		break
 	}
 	if a.Equal(c) {
-		t.Fatalf("shouldnt be equal")
+		t.Fatalf("shouldn't be equal")
 	}
 }
 

@@ -40,7 +40,7 @@ loop:
     VEOR3 V24.B16, V19.B16, V29.B16, V29.B16
 
     // Xor parities from step theta into the state at the same time as
-    // exeuting rho and pi.   
+    // executing rho and pi.   
     VRAX1 V26.D2, V29.D2, V30.D2
     VRAX1 V29.D2, V27.D2, V29.D2
     VRAX1 V27.D2, V25.D2, V27.D2
