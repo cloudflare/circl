@@ -131,6 +131,8 @@ func (pub PublicKey) MarshalBinary() (data []byte, err error) {
 // Sign creates a signature of a message given a key pair.
 // This function supports all the two signature variants defined in RFC-8032,
 // namely Ed448 (or pure EdDSA) and Ed448Ph.
+// Passing nil for opts is equivalent to crypto.Hash(0) and selects pure
+// EdDSA with an empty context.
 // The opts.HashFunc() must return zero to the specify Ed448 variant. This can
 // be achieved by passing crypto.Hash(0) as the value for opts.
 // Use an Options struct to pass a bool indicating that the ed448Ph variant
@@ -347,6 +349,8 @@ func verify(public PublicKey, message, signature, ctx []byte, preHash bool) bool
 // signature, or when the public key cannot be decoded.
 // This function supports all the two signature variants defined in RFC-8032,
 // namely Ed448 (or pure EdDSA) and Ed448Ph.
+// Passing nil for opts is equivalent to crypto.Hash(0) and selects pure
+// EdDSA with an empty context.
 // The opts.HashFunc() must return zero, this can be achieved by passing
 // crypto.Hash(0) as the value for opts.
 // Use a SignerOptions struct to pass a context string for signing.

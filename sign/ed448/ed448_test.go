@@ -334,6 +334,9 @@ func TestSignVerifyNilOpts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Sign with nil opts failed: %v", err)
 	}
+	if !bytes.Equal(sig, ed448.Sign(priv, msg, "")) {
+		t.Fatal("Sign with nil opts differs from pure Ed448")
+	}
 	if !ed448.VerifyAny(pub, msg, sig, nil) {
 		t.Fatal("VerifyAny with nil opts returned false for valid signature")
 	}
