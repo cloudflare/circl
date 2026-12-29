@@ -68,6 +68,20 @@ func TestMarshallSignShare(t *testing.T) {
 	unmarshalSignShareTest(t, []byte{0, 0, 0, 0, 0, 0, 0, 2, 1})
 }
 
+func TestUnmarshalSignShareTrailingData(t *testing.T) {
+	share := SignShare{xi: big.NewInt(10), Index: 3, Players: 5, Threshold: 3}
+	good, err := share.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bad := append(append([]byte{}, good...), 0xFF, 0xAA)
+	var out SignShare
+	if err := out.UnmarshalBinary(bad); err == nil {
+		t.Fatalf("unmarshal accepted %d trailing bytes", len(bad)-len(good))
+	}
+}
+
 func TestUnmarshalSignShareBoundsWrap(t *testing.T) {
 	for _, xiLen := range []uint16{math.MaxUint16 - 7, math.MaxUint16 - 1, math.MaxUint16} {
 		data := make([]byte, 8+int(xiLen))
