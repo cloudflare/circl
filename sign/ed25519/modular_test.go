@@ -89,3 +89,74 @@ func TestRangeOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestReductionUnderflow(t *testing.T) {
+	orderBig := conv.BytesLe2BigInt(order[:])
+
+	// Boundary values in [q0*2^252, q0*L) for q0 in {1, 4, 15} plus L-1 and L.
+	cases := []struct {
+		name string
+		in   [2 * paramB]byte
+		full bool
+	}{
+		{
+			name: "2^252_short",
+			in:   [2 * paramB]byte{31: 0x10},
+			full: false,
+		},
+		{
+			name: "2^252_full",
+			in:   [2 * paramB]byte{31: 0x10},
+			full: true,
+		},
+		{
+			name: "2^254_clamped_short",
+			in:   [2 * paramB]byte{31: 0x40},
+			full: false,
+		},
+		{
+			name: "15x2^252_short",
+			in:   [2 * paramB]byte{31: 0xf0},
+			full: false,
+		},
+		{
+			name: "L_minus_1_short",
+			in: [2 * paramB]byte{
+				0xec, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12, 0x58,
+				0xd6, 0x9c, 0xf7, 0xa2, 0xde, 0xf9, 0xde, 0x14,
+				0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+				0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10,
+			},
+			full: false,
+		},
+		{
+			name: "L_short",
+			in: [2 * paramB]byte{
+				0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12, 0x58,
+				0xd6, 0x9c, 0xf7, 0xa2, 0xde, 0xf9, 0xde, 0x14,
+				0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+				0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10,
+			},
+			full: false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			buf := tc.in
+			sliceLen := paramB
+			if tc.full {
+				sliceLen = 2 * paramB
+			}
+			want := conv.BytesLe2BigInt(buf[:sliceLen])
+			want.Mod(want, orderBig)
+
+			reduceModOrder(buf[:sliceLen], tc.full)
+			got := conv.BytesLe2BigInt(buf[:sliceLen])
+
+			if got.Cmp(want) != 0 {
+				test.ReportError(t, got, want)
+			}
+		})
+	}
+}
