@@ -235,7 +235,6 @@ func benchmarkSimOTRound(b *testing.B, myGroup group.Group) {
 // The existing tests read the private result fields directly, so these accessors
 // had 0% coverage; external consumers of this package can only obtain the
 // protocol results through these methods.
-
 func TestReturns(t *testing.T) {
 	for _, choice := range []int{0, 1} {
 		var sender Sender
@@ -308,7 +307,6 @@ func TestRound3ReceiverRejectsShortCiphertext(t *testing.T) {
 // TestAESDecGCMRejectsShortCiphertext feeds aesDecGCM a ciphertext shorter
 // than the GCM nonce size, exercising the early rejection at the top of
 // aesDecGCM.
-
 func TestAESDecGCMRejectsShortCiphertext(t *testing.T) {
 	key := make([]byte, keyLength)
 	if _, errRand := rand.Read(key); errRand != nil {
