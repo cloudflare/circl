@@ -65,17 +65,21 @@ func prg(out, seed []byte, iv *[ivSize]byte, tweak uint32) {
 	binary.LittleEndian.PutUint32(ctr[12:], binary.LittleEndian.Uint32(ctr[12:])+tweak)
 	base := binary.LittleEndian.Uint32(ctr[:])
 
-	var buf [aes.BlockSize]byte
-	for i := uint32(0); len(out) > 0; i++ {
+	// Each counter block is copied into out and encrypted in place. Passing
+	// ctr itself to the cipher, an interface, would move it to the heap on
+	// every call.
+	i := uint32(0)
+	for ; len(out) >= aes.BlockSize; i++ {
 		binary.LittleEndian.PutUint32(ctr[:], base+i)
-		if len(out) >= aes.BlockSize {
-			block.Encrypt(out, ctr[:])
-			out = out[aes.BlockSize:]
-		} else {
-			block.Encrypt(buf[:], ctr[:])
-			copy(out, buf[:])
-			out = nil
-		}
+		copy(out, ctr[:])
+		block.Encrypt(out[:aes.BlockSize], out[:aes.BlockSize])
+		out = out[aes.BlockSize:]
+	}
+	if len(out) > 0 {
+		binary.LittleEndian.PutUint32(ctr[:], base+i)
+		last := ctr // on the heap, but only when the output ends mid-block
+		block.Encrypt(last[:], last[:])
+		copy(out, last[:])
 	}
 }
 

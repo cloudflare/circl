@@ -49,14 +49,17 @@ func (p *params) posInTree(i, j int) int {
 // commitment is sd*u + x in GF(2^3λ), where u is a public key derived from
 // the initialization vector. This is statistically binding. For FAEST-EM
 // the seed is the node itself and the commitment is 2λ bits of PRG output.
-func (p *params) leafCommit(sd, com, r []byte, iv *[ivSize]byte, tweak uint32, uhash []uint64) {
+//
+// buf is scratch space of 4λ bits for the expansion, which the caller
+// allocates once for all leaves and clears afterwards. It is not used for
+// FAEST-EM.
+func (p *params) leafCommit(sd, com, r []byte, iv *[ivSize]byte, tweak uint32, uhash []uint64, buf []byte) {
 	n := p.lambdaBytes()
 	if p.em {
 		prg(com[:2*n], r, iv, tweak)
 		copy(sd, r)
 		return
 	}
-	var buf [4 * 32]byte
 	x := buf[:4*n]
 	prg(x, r, iv, tweak)
 	copy(sd, x[:n])
@@ -69,7 +72,6 @@ func (p *params) leafCommit(sd, com, r []byte, iv *[ivSize]byte, tweak uint32, u
 		h[i] ^= binary.LittleEndian.Uint64(x[n+8*i:])
 		binary.LittleEndian.PutUint64(com[8*i:], h[i])
 	}
-	clear(buf[:])
 }
 
 // leafHashKey returns the public key of the leaf commitments, H0(iv), as an
@@ -119,13 +121,15 @@ func (p *params) bavcCommit(r []byte, iv *[ivSize]byte) *bavc {
 	}
 
 	uhash := p.leafHashKey(iv)
+	buf := make([]byte, 4*n)
 	for i := 0; i < p.tau; i++ {
 		off, tweak := p.leafOffset(i), uint32(i+l-1)
 		for j := 0; j < 1<<p.depth(i); j++ {
 			a := p.posInTree(i, j)
-			p.leafCommit(b.seeds[(off+j)*n:], b.coms[(off+j)*cs:], b.nodes[a*n:(a+1)*n], iv, tweak, uhash)
+			p.leafCommit(b.seeds[(off+j)*n:], b.coms[(off+j)*cs:], b.nodes[a*n:(a+1)*n], iv, tweak, uhash, buf)
 		}
 	}
+	clear(buf)
 	b.com = p.hashLeaves(b.coms)
 	return b
 }
@@ -212,6 +216,7 @@ func (p *params) bavcReconstruct(opening []byte, hidden []uint16, iv *[ivSize]by
 	uhash := p.leafHashKey(iv)
 	coms := make([]byte, l*cs)
 	seeds = make([]byte, 0, (l-p.tau)*n)
+	buf := make([]byte, 4*n)
 	var sd [32]byte
 	for i := 0; i < p.tau; i++ {
 		off, tweak := p.leafOffset(i), uint32(i+l-1)
@@ -221,7 +226,7 @@ func (p *params) bavcReconstruct(opening []byte, hidden []uint16, iv *[ivSize]by
 				copy(coms[(off+j)*cs:], hiddenComs[i*cs:(i+1)*cs])
 				continue
 			}
-			p.leafCommit(sd[:n], coms[(off+j)*cs:], nodes[a*n:(a+1)*n], iv, tweak, uhash)
+			p.leafCommit(sd[:n], coms[(off+j)*cs:], nodes[a*n:(a+1)*n], iv, tweak, uhash, buf)
 			seeds = append(seeds, sd[:n]...)
 		}
 	}

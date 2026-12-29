@@ -35,6 +35,11 @@ type field struct {
 	// GF(2^λ) (specification v3.0, Appendix A.1). ByteCombine maps the AES
 	// byte b_0 + b_1 x + ... + b_7 x^7 to b_0 + b_1 α + ... + b_7 α^7.
 	alpha [7]gf
+
+	// conj[j][i] = α^((i+1)·2^j). Raising to the power 2^j is linear over
+	// GF(2), so it maps the byte b_0 + b_1 α + ... + b_7 α^7 to the same
+	// combination of its bits with these constants. conj[0] is alpha.
+	conj [8][7]gf
 }
 
 var (
@@ -60,6 +65,12 @@ func newField(words int, t1, t2, t3, w1, w2, w3 uint, alpha []byte) *field {
 	f.alpha[0] = f.load(alpha)
 	for i := 1; i < len(f.alpha); i++ {
 		f.mul(&f.alpha[i], &f.alpha[i-1], &f.alpha[0])
+	}
+	f.conj[0] = f.alpha
+	for j := 1; j < len(f.conj); j++ {
+		for i := range f.conj[j] {
+			f.sqr(&f.conj[j][i], &f.conj[j-1][i])
+		}
 	}
 	return f
 }

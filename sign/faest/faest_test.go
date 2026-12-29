@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"testing"
 
+	"github.com/cloudflare/circl/internal/sha3"
 	"github.com/cloudflare/circl/internal/test"
 )
 
@@ -120,12 +121,27 @@ func TestSignVerify(t *testing.T) {
 	}
 }
 
+// benchKeys returns a key pair that is the same on every run. The signer
+// retries until its challenge meets the grinding condition, so what a
+// signature costs depends on the key and the message: a fixed key makes two
+// runs comparable.
+func benchKeys(b *testing.B, p *params) (k, x, y []byte) {
+	b.Helper()
+	stream := sha3.NewShake128()
+	k, x, y, err := p.keyGen(&stream)
+	if err != nil {
+		b.Fatal(err)
+	}
+	return k, x, y
+}
+
 func BenchmarkSign(b *testing.B) {
 	for _, p := range allParams {
-		k, x, y, _ := p.keyGen(rand.Reader)
+		k, x, y := benchKeys(b, p)
 		msg := make([]byte, 32)
 		p.crt()
 		b.Run(p.name, func(b *testing.B) {
+			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
 				p.sign(msg, k, x, y, nil)
 			}
@@ -135,10 +151,11 @@ func BenchmarkSign(b *testing.B) {
 
 func BenchmarkVerify(b *testing.B) {
 	for _, p := range allParams {
-		k, x, y, _ := p.keyGen(rand.Reader)
+		k, x, y := benchKeys(b, p)
 		msg := make([]byte, 32)
 		sig := p.sign(msg, k, x, y, nil)
 		b.Run(p.name, func(b *testing.B) {
+			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
 				if !p.verify(msg, x, y, sig) {
 					b.Fatal("signature rejected")

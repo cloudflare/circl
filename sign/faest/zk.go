@@ -217,41 +217,52 @@ func (z *zkCtx) finish(masks []gf) []gf {
 	return out
 }
 
-// byteCombine lifts commitments to the eight bits of a byte to a commitment
-// to its image in GF(2^λ) (Figure 7.4).
-func (z *zkCtx) byteCombine(x []com) com {
-	r := x[0]
+// combineBits returns the commitment x[0] + x[1]*k[0] + ... + x[7]*k[6],
+// where x are commitments of degree one to the bits of a byte and k are
+// public constants.
+//
+// The verifier's evaluations and the signer's tags are field elements, and
+// each costs a multiplication. The signer's top coefficients are the bits
+// themselves, so their products with the constants are selected by a mask.
+func (z *zkCtx) combineBits(x []com, k *[7]gf) (r com) {
+	r.deg = 1
+	r.c[0] = x[0].c[0]
+	var t gf
 	for i := 1; i < 8; i++ {
-		t := z.scale(&x[i], &z.f.alpha[i-1])
-		r = z.add(&r, &t)
+		z.f.mul(&t, &x[i].c[0], &k[i-1])
+		gfAdd(&r.c[0], &r.c[0], &t)
+	}
+	if z.verifier {
+		return r
+	}
+	r.c[1] = x[0].c[1]
+	for i := 1; i < 8; i++ {
+		t = gfMulBit(&k[i-1], x[i].c[1][0])
+		gfAdd(&r.c[1], &r.c[1], &t)
 	}
 	return r
 }
 
-// sqrBits maps commitments to the bits of a byte to commitments to the bits
-// of its square in GF(2^8), which are linear in the former (Figure 7.5).
-func (z *zkCtx) sqrBits(x []com) []com {
-	sum := func(i ...int) com {
-		r := x[i[0]]
-		for _, j := range i[1:] {
-			r = z.add(&r, &x[j])
-		}
-		return r
-	}
-	return []com{
-		sum(0, 4, 6), sum(4, 6, 7), sum(1, 5), sum(4, 5, 6, 7),
-		sum(2, 4, 7), sum(5, 6), sum(3, 5), sum(6, 7),
-	}
+// byteCombine lifts commitments to the eight bits of a byte to a commitment
+// to its image in GF(2^λ) (Figure 7.4).
+func (z *zkCtx) byteCombine(x []com) com {
+	return z.combineBits(x, &z.f.alpha)
+}
+
+// byteCombineSqr lifts commitments to the eight bits of a byte to a
+// commitment to the image of its square (Figure 7.5).
+func (z *zkCtx) byteCombineSqr(x []com) com {
+	return z.combineBits(x, &z.f.conj[1])
 }
 
 // conjugates maps commitments to the bits of a byte x to commitments to its
-// conjugates x, x^2, x^4, ..., x^128 (Figure 7.5).
+// conjugates x, x^2, x^4, ..., x^128 (Figure 7.5). Squaring is linear over
+// GF(2), so the j-th conjugate is the combination of the same bits with the
+// constants α^(i·2^j). The specification squares the bits j times and
+// combines them with the powers of α, which gives the same value.
 func (z *zkCtx) conjugates(x []com) (y [8]com) {
-	for j := 0; j < 8; j++ {
-		y[j] = z.byteCombine(x)
-		if j < 7 {
-			x = z.sqrBits(x)
-		}
+	for j := range y {
+		y[j] = z.combineBits(x, &z.f.conj[j])
 	}
 	return y
 }
@@ -484,9 +495,9 @@ func (z *zkCtx) keyExpConstraints(w []com) []com {
 			}
 			kb, wbits := k[iwd+8*r:iwd+8*r+8], wb[32*j+8*r:32*j+8*r+8]
 			kh[rp] = z.byteCombine(kb)
-			ksq[rp] = z.byteCombine(z.sqrBits(kb))
+			ksq[rp] = z.byteCombineSqr(kb)
 			wh[r] = z.byteCombine(wbits)
-			wsq[r] = z.byteCombine(z.sqrBits(wbits))
+			wsq[r] = z.byteCombineSqr(wbits)
 		}
 		if p.lambda == 256 {
 			rotWord = !rotWord
@@ -553,8 +564,18 @@ func (z *zkCtx) owfConstraints(w []com, x, y []byte) {
 	// Every committed value is a bit: w*(1-w) = 0. The CRT-based
 	// commitments do not ensure this by themselves.
 	for i := range w {
-		t := z.add(&one, &w[i])
-		c := z.mul(&w[i], &t)
+		var c com
+		if z.verifier {
+			t := z.add(&one, &w[i])
+			c = z.mul(&w[i], &t)
+		} else {
+			// The signer holds w = v + b*X with b a bit, so the product
+			// (v + b*X)*(v + (b+1)*X) is v^2 + v*X: the general
+			// multiplication would compute the same with four products.
+			c.deg = 2
+			z.f.sqr(&c.c[0], &w[i].c[0])
+			c.c[1] = w[i].c[0]
+		}
 		z.constrain(&c)
 	}
 

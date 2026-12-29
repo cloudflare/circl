@@ -102,7 +102,8 @@ func TestLeafCommitVectors(t *testing.T) {
 			}
 			sd := make([]byte, p.lambdaBytes())
 			com := make([]byte, p.comSize())
-			p.leafCommit(sd, com, v.bytes(t, ns+".leaf_commit_key"), &iv, uint32(v.int(t, ns+".tweak")), uhash)
+			buf := make([]byte, 4*p.lambdaBytes())
+			p.leafCommit(sd, com, v.bytes(t, ns+".leaf_commit_key"), &iv, uint32(v.int(t, ns+".tweak")), uhash, buf)
 			checkBytes(t, sd, v.bytes(t, ns+".leaf_commit_expected_sd"), "seed")
 			checkBytes(t, com, v.bytes(t, ns+".leaf_commit_expected_com"), "commitment")
 		})
