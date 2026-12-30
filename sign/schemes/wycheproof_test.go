@@ -236,12 +236,18 @@ func TestWycheproof(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	files := 0
 	for _, entry := range entries {
 		if !strings.HasSuffix(entry.Name(), ".json.gz") {
 			continue
 		}
+		files++
 		t.Run(entry.Name(), func(t *testing.T) {
 			runTest(t, entry.Name())
 		})
+	}
+
+	if files == 0 {
+		t.Fatalf("No test vectors found in %s", testDir)
 	}
 }
