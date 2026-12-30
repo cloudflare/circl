@@ -110,6 +110,7 @@ func TestPreHashWithHash(t *testing.T) {
 		crypto.MD5, crypto.SHA1, crypto.RIPEMD160,
 		crypto.BLAKE2s_256, crypto.BLAKE2b_256, crypto.BLAKE2b_384, crypto.BLAKE2b_512,
 		crypto.Hash(255),
+		^crypto.Hash(0), // negative when converted to int
 	} {
 		ph, err := slhdsa.NewPreHashWithHash(h)
 		test.CheckIsErr(t, err, "expected ErrPreHash for unsupported hash")
