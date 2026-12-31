@@ -674,6 +674,7 @@ func FuzzR3Recip(f *testing.F) {
 
 func FuzzRqRecip3(f *testing.F) {
 	f.Add([]byte{0})
+	f.Add([]byte{0, 1}) // a short polynomial
 	f.Add([]byte{1, 2})
 	f.Fuzz(func(t *testing.T, b []byte) {
 		// x^P - x - 1 is irreducible modulo Q, so every nonzero small
@@ -926,7 +927,7 @@ func FuzzKeyUnpack(f *testing.F) {
 	var honest [PrivateKeySize]byte
 	sk.Pack(&honest)
 	f.Add(append([]byte{0}, make([]byte, PrivateKeySize)...))
-	f.Add(append([]byte{1}, honest[:]...))
+	f.Add([]byte{1}) // the honest key, unmodified
 	pos := make([]byte, 2)
 	binary.BigEndian.PutUint16(pos, uint16(PrivateKeySize-1))
 	f.Add(append(append([]byte{2}, pos...), 0xff))

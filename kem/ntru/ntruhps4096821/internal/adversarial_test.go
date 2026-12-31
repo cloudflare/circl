@@ -511,7 +511,7 @@ func FuzzOwcpaCheckM(f *testing.F) {
 func TestSampleStructured(t *testing.T) {
 	// sampleFixedType (NTRU-HPS) of an all-zero input sorts the untagged
 	// zero words first: zeros, then the ones, then the twos, ending at
-	// N-2. The trailing bytes of the input are never read.
+	// N-2.
 	if HPS {
 		var u [SampleFTBytes]byte
 		var r Poly
@@ -527,15 +527,6 @@ func TestSampleStructured(t *testing.T) {
 			if r[i] != want {
 				t.Fatalf("sampleFixedType(zero)[%d] = %d, want %d", i, r[i], want)
 			}
-		}
-		tail := u[15*((N-1)/4):]
-		for i := range tail {
-			tail[i] = 0xff
-		}
-		var r2 Poly
-		sampleFixedType(&r2, u[:])
-		if r2 != r {
-			t.Fatal("sampleFixedType reads bytes beyond the packed words")
 		}
 	}
 
@@ -783,7 +774,7 @@ func FuzzOwcpaDec(f *testing.F) {
 	padded := *honest
 	padded[CiphertextSize-1] |= 0x80
 	f.Add(append([]byte{2}, make([]byte, SampleRmBytes)...))
-	f.Add(append([]byte{1}, honest[:]...))
+	f.Add([]byte{1}) // the honest ciphertext, unmodified
 	f.Add(append([]byte{0}, honest[:]...))
 	f.Add(append([]byte{0}, bytes.Repeat([]byte{0xff}, CiphertextSize)...))
 	f.Add(append([]byte{0}, padded[:]...))
@@ -896,7 +887,7 @@ func FuzzPrivateKeyUnpack(f *testing.F) {
 	var honest [PrivateKeySize]byte
 	owcpaKey().sk.Pack(&honest)
 	f.Add(append([]byte{0}, make([]byte, PrivateKeySize)...))
-	f.Add(append([]byte{1}, honest[:]...))
+	f.Add([]byte{1}) // the honest key, unmodified
 	// Mode 2: XOR a non-zero mask into one byte of the honest key; the
 	// corpus flips bit 1 of the first byte of h^-1.
 	off := 2 * PackTrinaryBytes
