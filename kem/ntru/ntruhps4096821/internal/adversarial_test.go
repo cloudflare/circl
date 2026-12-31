@@ -978,18 +978,18 @@ func FuzzPublicKeyUnpack(f *testing.F) {
 	})
 }
 
-// TestKeypairStructuredSeeds derives a key with f = 1 and a predictable g,
+// TestKeypairStructuredRand derives a key with f = 1 and a predictable g,
 // and checks the public key h = 3g (NTRU-HPS) or h = 3*(x-1)*g (NTRU-HRSS).
-func TestKeypairStructuredSeeds(t *testing.T) {
+func TestKeypairStructuredRand(t *testing.T) {
 	// f = sampleIID(1, 0, ..., 0) = 1; sampleIIDPlus keeps it since
 	// <x*f, f> = 0. NTRU-HPS: g = sampleFixedType(0, ...) has ones then
 	// twos ending at N-2; NTRU-HRSS: g = sampleIIDPlus(1, 0, ...) = 1.
-	var seed [KeySeedSize]byte
-	seed[0] = 1
+	var rand [KeygenRandBytes]byte
+	rand[0] = 1
 	if !HPS {
-		seed[SampleIIDBytes] = 1
+		rand[SampleIIDBytes] = 1
 	}
-	pk, sk := NewKeyFromSeed(&seed)
+	pk, sk := NewKeyFromRand(&rand)
 
 	var want Poly
 	if HPS {
@@ -1017,16 +1017,16 @@ func TestKeypairStructuredSeeds(t *testing.T) {
 	if !sk2.Equal(sk) {
 		t.Fatal("the key with f = 1 does not round-trip")
 	}
-	checkFunctional(t, &sk2, &buf, seed[:])
+	checkFunctional(t, &sk2, &buf, rand[:])
 }
 
-// TestDegenerateSeeds checks that seeds sampling f = 0, or g = 0 for
+// TestDegenerateRand checks that random bytes sampling f = 0, or g = 0 for
 // NTRU-HRSS, yield keys that Unpack rejects and that never decapsulate.
-func TestDegenerateSeeds(t *testing.T) {
+func TestDegenerateRand(t *testing.T) {
 	eseed := (*[SampleRmBytes]byte)(shake([]byte("degenerate"), SampleRmBytes))
-	check := func(t *testing.T, seed *[KeySeedSize]byte) {
+	check := func(t *testing.T, rand *[KeygenRandBytes]byte) {
 		t.Helper()
-		pk, sk := NewKeyFromSeed(seed)
+		pk, sk := NewKeyFromRand(rand)
 		var buf [PrivateKeySize]byte
 		sk.Pack(&buf)
 		fx := owcpaKey()
@@ -1045,12 +1045,12 @@ func TestDegenerateSeeds(t *testing.T) {
 			t.Fatal("a degenerate key decapsulated its own ciphertext")
 		}
 	}
-	t.Run("f = 0", func(t *testing.T) { check(t, new([KeySeedSize]byte)) })
+	t.Run("f = 0", func(t *testing.T) { check(t, new([KeygenRandBytes]byte)) })
 	if !HPS {
 		t.Run("g = 0", func(t *testing.T) {
-			var seed [KeySeedSize]byte
-			seed[0] = 1
-			check(t, &seed)
+			var rand [KeygenRandBytes]byte
+			rand[0] = 1
+			check(t, &rand)
 		})
 	}
 }

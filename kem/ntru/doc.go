@@ -42,10 +42,23 @@
 //     consecutive coefficients of g in f*h = 3*(x-1)*g, but does not
 //     ensure that g itself is ternary.
 //
-// # Seed format
+// # Seeds
 //
-// The seed taken by DeriveKeyPair (KeySeedSize bytes) is specific to CIRCL:
-// it is the concatenation of the two byte strings PQClean's key generation
-// draws from randombytes, the input of the key generation sampler followed
-// by the 32-byte PRF key used for implicit rejection.
+// DeriveKeyPair and NewKeyFromSeed take a 32-byte seed and expand it with
+// SHAKE256 into the randomness consumed by GenerateKeyPair. The XOF absorbs
+// the name of the parameter set (e.g. "NTRU-HPS-2048-677") and a zero byte
+// before the seed, so one seed yields unrelated keys under different
+// parameter sets. This derivation is specific to CIRCL and is not part of
+// the NTRU specification, so other implementations derive different keys
+// from the same seed.
+//
+// GenerateKeyPair reads from its io.Reader the two byte strings PQClean's key
+// generation draws from randombytes: the input of the key generation sampler
+// followed by the 32-byte PRF key used for implicit rejection. It reads both
+// with a single io.ReadFull, whereas PQClean calls randombytes once for each,
+// so a reader whose output depends on how it is requested, such as the NIST
+// DRBG, must split the read to reproduce PQClean's keys.
+//
+// EncapsulateDeterministically and EncapsulateTo take the encapsulation
+// randomness, the input of the sampler of r and m, directly.
 package ntru

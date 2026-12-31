@@ -65,8 +65,8 @@ const (
 	// SharedKeySize is the size of the shared key.
 	SharedKeySize = 32
 
-	// KeySeedSize is the size of the seed of NewKeyFromSeed.
-	KeySeedSize = SampleFgBytes + PRFKeyBytes
+	// KeygenRandBytes is the number of random bytes used by NewKeyFromRand.
+	KeygenRandBytes = SampleFgBytes + PRFKeyBytes
 
 	// EncapsulationSeedSize is the size of the seed of EncapsulateTo.
 	EncapsulationSeedSize = SampleRmBytes

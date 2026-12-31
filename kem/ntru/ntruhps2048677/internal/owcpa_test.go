@@ -22,13 +22,13 @@ func newOwcpaFixture() *owcpaFixture {
 	}
 	g := nist.NewDRBG(&drbgSeed)
 
-	var kseed [KeySeedSize]byte
-	g.Fill(kseed[:])
+	var krand [KeygenRandBytes]byte
+	g.Fill(krand[:])
 	var eseed [SampleRmBytes]byte
 	g.Fill(eseed[:])
 
 	fx := new(owcpaFixture)
-	fx.pk, fx.sk = NewKeyFromSeed(&kseed)
+	fx.pk, fx.sk = NewKeyFromRand(&krand)
 	sampleRm(&fx.r, &fx.m, &eseed)
 	return fx
 }

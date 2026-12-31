@@ -2,10 +2,12 @@ package ntru
 
 import (
 	"bytes"
+	stdsha3 "crypto/sha3"
 	"errors"
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/cloudflare/circl/internal/nist"
@@ -110,9 +112,7 @@ func wrapGenerate[PK interface {
 	}
 }
 
-// newDRBG returns a DRBG with a fixed, non-zero seed. All-zero key seeds
-// would sample f = 0, which is not invertible, so every decapsulation would
-// reject and the rejection tests would pass vacuously.
+// newDRBG returns a DRBG with a fixed seed.
 func newDRBG() nist.DRBG {
 	var seed [48]byte
 	for i := range seed {
@@ -437,6 +437,46 @@ func TestPublicIndependence(t *testing.T) {
 	}
 }
 
+// TestDeriveKeyPair checks DeriveKeyPair against GenerateKeyPair, which the
+// KATs pin, reading from SHAKE256(name ‖ 0x00 ‖ seed) as computed by the
+// standard library. The all-zero seed must work too: fed to the sampler
+// directly, it would give f = 0.
+func TestDeriveKeyPair(t *testing.T) {
+	seq := make([]byte, 32)
+	for i := range seq {
+		seq[i] = byte(i + 1)
+	}
+	for _, s := range allSchemes {
+		t.Run(s.scheme.Name(), func(t *testing.T) {
+			scheme := s.scheme
+			if scheme.SeedSize() != 32 {
+				t.Fatalf("SeedSize() = %d, want 32", scheme.SeedSize())
+			}
+			for _, seed := range [][]byte{seq, make([]byte, 32)} {
+				xof := stdsha3.NewSHAKE256()
+				_, _ = xof.Write([]byte(scheme.Name()))
+				_, _ = xof.Write([]byte{0})
+				_, _ = xof.Write(seed)
+				wantPk, wantSk, err := s.generate(xof)
+				test.CheckNoErr(t, err, "generate key pair")
+
+				pk, sk := scheme.DeriveKeyPair(seed)
+				if !pk.Equal(wantPk) || !sk.Equal(wantSk) {
+					t.Fatalf("seed %x: unexpected key pair", seed)
+				}
+
+				ct, ss, err := scheme.Encapsulate(pk)
+				test.CheckNoErr(t, err, "encapsulate")
+				ss2, err := scheme.Decapsulate(sk, ct)
+				test.CheckNoErr(t, err, "decapsulate")
+				if !bytes.Equal(ss, ss2) {
+					t.Fatalf("seed %x: decapsulation failed", seed)
+				}
+			}
+		})
+	}
+}
+
 func TestAPI(t *testing.T) {
 	for _, s := range allSchemes {
 		t.Run(s.scheme.Name(), func(t *testing.T) {
@@ -455,7 +495,9 @@ func TestAPI(t *testing.T) {
 				t.Fatal("GenerateKeyPair(nil): decapsulation failed")
 			}
 
-			short := bytes.NewReader(make([]byte, scheme.SeedSize()-1))
+			// Key generation reads as many sampler bytes as encapsulation,
+			// and a 32-byte PRF key.
+			short := bytes.NewReader(make([]byte, scheme.EncapsulationSeedSize()+32-1))
 			pk, sk, err = s.generate(short)
 			if !errors.Is(err, io.ErrUnexpectedEOF) {
 				t.Fatalf("GenerateKeyPair(short reader): got %v, want %v", err, io.ErrUnexpectedEOF)
@@ -494,22 +536,52 @@ func TestAPI(t *testing.T) {
 
 // TestCiphertextBitFlips checks that decapsulation rejects a ciphertext
 // with a single flipped bit: every bit of every 16th byte, of the first
-// and of the last byte.
+// and of the last byte, and for NTRU-HRSS of the bytes holding the two low
+// bits of c[N-2].
+//
+// For NTRU-HRSS, flipping one of the two low bits of the last packed
+// coefficient c[N-2] can instead give a valid encryption of another message.
+// As the coefficients of c sum to zero, the flip adds d*(x^(N-2) - x^(N-1))
+// to c, with d = +-1 or +-2. Since Lift(m) = (x-1)*b for a ternary b, this
+// replaces b[N-2] by b[N-2] - d, which may be ternary again. The shared key
+// is then the unrelated one of that message. (Lower coefficients would need
+// this to hold for all of b[i], ..., b[N-2] at once.)
 func TestCiphertextBitFlips(t *testing.T) {
 	for _, s := range allSchemes {
 		t.Run(s.scheme.Name(), func(t *testing.T) {
 			fx := newFixture(t, s.scheme)
+			hrss := strings.HasPrefix(s.scheme.Name(), "NTRU-HRSS")
+			logQ := 8 * len(fx.ct) / (s.n - 1)
+			lastCoeff := logQ * (s.n - 2) // bit offset of c[N-2]
 			pos := []int{0, len(fx.ct) - 1}
+			if hrss {
+				pos = append(pos, lastCoeff/8, (lastCoeff+1)/8)
+			}
 			for i := 0; i < len(fx.ct); i += 16 {
 				pos = append(pos, i)
 			}
+			slices.Sort(pos)
+			pos = slices.Compact(pos)
+			lowBits := 0
 			for _, i := range pos {
 				for b := range 8 {
 					ct := bytes.Clone(fx.ct)
 					ct[i] ^= 1 << b
+					if bit := 8*i + b; hrss && (bit == lastCoeff || bit == lastCoeff+1) {
+						lowBits++
+						ss, err := fx.scheme.Decapsulate(fx.sk, ct)
+						test.CheckNoErr(t, err, "decapsulate")
+						if bytes.Equal(ss, fx.ss) {
+							t.Fatalf("byte %d bit %d flipped: same shared secret", i, b)
+						}
+						continue
+					}
 					checkRejected(t, fx.scheme, fx.sk, ct, fx.ss,
 						fmt.Sprintf("byte %d bit %d flipped", i, b))
 				}
+			}
+			if hrss && lowBits != 2 {
+				t.Fatalf("flipped %d of the 2 low bits of c[N-2]", lowBits)
 			}
 		})
 	}

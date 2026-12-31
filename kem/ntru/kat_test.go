@@ -12,7 +12,6 @@ import (
 
 	"github.com/cloudflare/circl/internal/nist"
 	"github.com/cloudflare/circl/internal/test"
-	"github.com/cloudflare/circl/kem"
 	"github.com/cloudflare/circl/kem/ntru/ntruhps2048677"
 	"github.com/cloudflare/circl/kem/ntru/ntruhps40961229"
 	"github.com/cloudflare/circl/kem/ntru/ntruhps4096821"
@@ -22,32 +21,38 @@ import (
 
 func TestPQCgenKATKem(t *testing.T) {
 	kats := []struct {
-		name   string
-		header string
-		scheme kem.Scheme
-		want   string
+		name     string
+		header   string
+		generate generateFunc
+		want     string
 	}{
 		// sha256 of bcgit/bc-test-data pqc/crypto/ntru/<header>/PQCkemKAT_<sk>.rsp (= PQClean round3 KATs)
-		{"NTRU-HPS-2048-677", "ntruhps2048677", ntruhps2048677.Scheme(), "0e1d2eccfbc6e4f4d6f139b21de27417316202a5c113602d25704316aebb9303"},
-		{"NTRU-HPS-4096-821", "ntruhps4096821", ntruhps4096821.Scheme(), "95235f04c6206a82477fd5a877f184e99906d658a242dcd7ebb8337048129a4b"},
-		{"NTRU-HPS-4096-1229", "ntruhps40961229", ntruhps40961229.Scheme(), "64cd59d85211cedd65578d6cb3a8eab87d1ac08cf74fedf00759ab0b5f0aa413"},
-		{"NTRU-HRSS-701", "ntruhrss701", ntruhrss701.Scheme(), "1e7c8e02f7dc1a9796332d60d1b08995fff5dfe81f2ae7394ec2f4816dedf4b6"},
-		{"NTRU-HRSS-1373", "ntruhrss1373", ntruhrss1373.Scheme(), "953856fbf1f57f2a1d6592d320082d6f945ecf9e9f06fea7ce8c0dced792d8a8"},
+		{"NTRU-HPS-2048-677", "ntruhps2048677", wrapGenerate(ntruhps2048677.GenerateKeyPair), "0e1d2eccfbc6e4f4d6f139b21de27417316202a5c113602d25704316aebb9303"},
+		{"NTRU-HPS-4096-821", "ntruhps4096821", wrapGenerate(ntruhps4096821.GenerateKeyPair), "95235f04c6206a82477fd5a877f184e99906d658a242dcd7ebb8337048129a4b"},
+		{"NTRU-HPS-4096-1229", "ntruhps40961229", wrapGenerate(ntruhps40961229.GenerateKeyPair), "64cd59d85211cedd65578d6cb3a8eab87d1ac08cf74fedf00759ab0b5f0aa413"},
+		{"NTRU-HRSS-701", "ntruhrss701", wrapGenerate(ntruhrss701.GenerateKeyPair), "1e7c8e02f7dc1a9796332d60d1b08995fff5dfe81f2ae7394ec2f4816dedf4b6"},
+		{"NTRU-HRSS-1373", "ntruhrss1373", wrapGenerate(ntruhrss1373.GenerateKeyPair), "953856fbf1f57f2a1d6592d320082d6f945ecf9e9f06fea7ce8c0dced792d8a8"},
 	}
 	for _, kat := range kats {
 		t.Run(kat.name, func(t *testing.T) {
-			if kat.scheme.Name() != kat.name {
-				t.Fatalf("scheme name: got %q, want %q", kat.scheme.Name(), kat.name)
-			}
-			testPQCgenKATKem(t, kat.scheme, kat.header, kat.want)
+			testPQCgenKATKem(t, kat.name, kat.generate, kat.header, kat.want)
 		})
 	}
 }
 
-func testPQCgenKATKem(t *testing.T, scheme kem.Scheme, header, expected string) {
+// keygenReader replays the randombytes calls of PQClean's key generation:
+// GenerateKeyPair reads the f, g sampler input and the 32-byte PRF key at
+// once, whereas PQClean draws them in two separate calls.
+type keygenReader struct{ g *nist.DRBG }
+
+func (r keygenReader) Read(b []byte) (int, error) {
+	r.g.Fill(b[:len(b)-32])
+	r.g.Fill(b[len(b)-32:])
+	return len(b), nil
+}
+
+func testPQCgenKATKem(t *testing.T, name string, generate generateFunc, header, expected string) {
 	var seed [48]byte
-	kseed := make([]byte, scheme.SeedSize())
-	eseed := make([]byte, scheme.EncapsulationSeedSize())
 	for i := range seed {
 		seed[i] = byte(i)
 	}
@@ -61,12 +66,12 @@ func testPQCgenKATKem(t *testing.T, scheme kem.Scheme, header, expected string) 
 
 		g2 := nist.NewDRBG(&seed)
 
-		// PQClean keygen draws the f,g sampler input and the PRF key
-		// in two separate randombytes calls.
-		g2.Fill(kseed[:scheme.SeedSize()-32])
-		g2.Fill(kseed[scheme.SeedSize()-32:])
-
-		pk, sk := scheme.DeriveKeyPair(kseed)
+		pk, sk, err := generate(keygenReader{&g2})
+		test.CheckNoErr(t, err, "generate key pair")
+		scheme := pk.Scheme()
+		if scheme.Name() != name {
+			t.Fatalf("scheme name: got %q, want %q", scheme.Name(), name)
+		}
 		ppk, err := pk.MarshalBinary()
 		test.CheckNoErr(t, err, "marshal public key")
 		psk, err := sk.MarshalBinary()
@@ -86,6 +91,7 @@ func testPQCgenKATKem(t *testing.T, scheme kem.Scheme, header, expected string) 
 			t.Fatalf("count %d: public key recovered from private key differs", i)
 		}
 
+		eseed := make([]byte, scheme.EncapsulationSeedSize())
 		g2.Fill(eseed)
 		ct, ss, err := scheme.EncapsulateDeterministically(pk, eseed)
 		test.CheckNoErr(t, err, "encapsulate")

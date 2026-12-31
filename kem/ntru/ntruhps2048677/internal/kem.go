@@ -36,18 +36,18 @@ type PrivateKey struct {
 	pk          PublicKey
 }
 
-// NewKeyFromSeed derives a public/private key pair deterministically from
-// seed: the first SampleFgBytes bytes are the input of the key generation
-// sampler and the remaining PRFKeyBytes bytes are the PRF key used for
-// implicit rejection.
-func NewKeyFromSeed(seed *[KeySeedSize]byte) (*PublicKey, *PrivateKey) {
-	f, fp, invh, h := owcpaKeypair((*[SampleFgBytes]byte)(seed[:SampleFgBytes]))
+// NewKeyFromRand derives a public/private key pair deterministically from
+// the random bytes in rand: the first SampleFgBytes bytes are the input of
+// the key generation sampler and the remaining PRFKeyBytes bytes are the PRF
+// key used for implicit rejection.
+func NewKeyFromRand(rand *[KeygenRandBytes]byte) (*PublicKey, *PrivateKey) {
+	f, fp, invh, h := owcpaKeypair((*[SampleFgBytes]byte)(rand[:SampleFgBytes]))
 
 	sk := new(PrivateKey)
 	s3ToBytes(sk.packed[:fpOff], &f)
 	s3ToBytes(sk.packed[fpOff:invhOff], &fp)
 	sqToBytes(sk.packed[invhOff:prfOff], &invh)
-	copy(sk.packed[prfOff:], seed[SampleFgBytes:])
+	copy(sk.packed[prfOff:], rand[SampleFgBytes:])
 	sk.decode()
 
 	var packedPk [PublicKeySize]byte

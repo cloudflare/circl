@@ -13,15 +13,15 @@ import (
 	cryptoRand "crypto/rand"
 	"io"
 
+	"github.com/cloudflare/circl/internal/sha3"
 	"github.com/cloudflare/circl/kem"
 	"github.com/cloudflare/circl/kem/ntru/ntruhps2048677/internal"
 )
 
 const (
-	// KeySeedSize is the size of the seed for NewKeyFromSeed: the raw input
-	// of the key generation sampler followed by the 32-byte PRF key. This
-	// format is specific to CIRCL.
-	KeySeedSize = internal.KeySeedSize
+	// KeySeedSize is the size of the seed for NewKeyFromSeed. The seed is
+	// expanded with SHAKE256; see NewKeyFromSeed.
+	KeySeedSize = 32
 
 	// EncapsulationSeedSize is the size of the seed for EncapsulateTo: the
 	// raw input of the sampler of r and m.
@@ -46,39 +46,54 @@ type PublicKey internal.PublicKey
 // PrivateKey is the type of NTRU-HPS-2048-677 private key.
 type PrivateKey internal.PrivateKey
 
-// NewKeyFromSeed derives a public/private key pair deterministically
-// from the given seed.
+// NewKeyFromSeed derives a public/private key pair deterministically from
+// the given seed.
 //
-// The seed consists of the bytes consumed by the key generation sampler of
-// the reference implementation followed by the 32-byte PRF key used for
-// implicit rejection. This seed format is specific to CIRCL.
-//
-// The seed must be uniformly random. Degenerate seeds (for instance the
-// all-zero seed, which gives f = 0) yield an unusable key: it fails to
-// unmarshal and never decapsulates correctly.
+// The seed is expanded with SHAKE256, after absorbing the scheme name
+// "NTRU-HPS-2048-677" and a zero byte, into the randomness consumed by
+// GenerateKeyPair. The name separates the parameter sets, so that the same
+// seed yields unrelated keys under each of them. This derivation is
+// specific to CIRCL and is not part of the NTRU specification.
 //
 // Panics if seed is not of length KeySeedSize.
 func NewKeyFromSeed(seed []byte) (*PublicKey, *PrivateKey) {
 	if len(seed) != KeySeedSize {
 		panic("seed must be of length KeySeedSize")
 	}
-	pk, sk := internal.NewKeyFromSeed((*[KeySeedSize]byte)(seed))
+
+	var buf [internal.KeygenRandBytes]byte
+	xof := sha3.NewShake256()
+	_, _ = xof.Write([]byte("NTRU-HPS-2048-677\x00"))
+	_, _ = xof.Write(seed)
+	_, _ = xof.Read(buf[:])
+	pk, sk := internal.NewKeyFromRand(&buf)
 	return (*PublicKey)(pk), (*PrivateKey)(sk)
 }
 
 // GenerateKeyPair generates public and private keys using entropy from rand.
 // If rand is nil, crypto/rand.Reader will be used.
+//
+// The bytes read from rand are those the reference implementation draws from
+// randombytes: the input of the key generation sampler followed by the
+// 32-byte PRF key used for implicit rejection, read with a single
+// io.ReadFull whereas the reference implementation calls randombytes once
+// for each. This matters for readers whose output depends on how it is
+// requested, such as the NIST DRBG. The bytes must be uniformly
+// random: degenerate input (for instance all zeros, which gives f = 0)
+// yields an unusable key, which fails to unmarshal and never decapsulates
+// correctly. To derive a key pair from a short seed, use NewKeyFromSeed.
+//
+// Errors from io.ReadFull(rand, …) are returned unchanged.
 func GenerateKeyPair(rand io.Reader) (*PublicKey, *PrivateKey, error) {
-	var seed [KeySeedSize]byte
 	if rand == nil {
 		rand = cryptoRand.Reader
 	}
-	_, err := io.ReadFull(rand, seed[:])
-	if err != nil {
+	var buf [internal.KeygenRandBytes]byte
+	if _, err := io.ReadFull(rand, buf[:]); err != nil {
 		return nil, nil, err
 	}
-	pk, sk := NewKeyFromSeed(seed[:])
-	return pk, sk, nil
+	pk, sk := internal.NewKeyFromRand(&buf)
+	return (*PublicKey)(pk), (*PrivateKey)(sk), nil
 }
 
 // EncapsulateTo generates a shared key and ciphertext that contains it
@@ -240,14 +255,6 @@ func (*scheme) GenerateKeyPair() (kem.PublicKey, kem.PrivateKey, error) {
 	return GenerateKeyPair(cryptoRand.Reader)
 }
 
-// DeriveKeyPair deterministically derives a key pair from seed, as
-// NewKeyFromSeed. The seed format is specific to CIRCL.
-//
-// The seed must be uniformly random. Degenerate seeds (for instance the
-// all-zero seed, which gives f = 0) yield an unusable key: it fails to
-// unmarshal and never decapsulates correctly.
-//
-// Panics if seed is not of length KeySeedSize.
 func (*scheme) DeriveKeyPair(seed []byte) (kem.PublicKey, kem.PrivateKey) {
 	if len(seed) != KeySeedSize {
 		panic(kem.ErrSeedSize)
