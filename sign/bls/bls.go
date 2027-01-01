@@ -1,6 +1,9 @@
 // Package bls provides BLS signatures using the BLS12-381 pairing curve.
 //
-// This packages implements the IETF/CFRG draft for BLS signatures [1].
+// Deprecated: BLS signatures rely on pairings. Do not use them in new systems.
+// Migrate existing uses immediately. See the [USG joint statement on post-quantum cryptography].
+//
+// This package implements the IETF/CFRG draft for BLS signatures [1].
 // Currently only the BASIC mode (one of the three modes specified
 // in the draft) is supported. The pairing function is instantiated
 // with the BLS12-381 curve.
@@ -25,6 +28,8 @@
 // [1] https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-bls-signature-05
 //
 // [2] https://github.com/zkcrypto/bls12_381/blob/0.7.0/src/notes/serialization.rs
+//
+// [USG joint statement on post-quantum cryptography]: https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4687735/usg-follow-up-joint-statement-on-post-quantum-cryptography/
 package bls
 
 import (
