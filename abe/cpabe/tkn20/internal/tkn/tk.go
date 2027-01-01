@@ -719,6 +719,19 @@ func deriveAttributeKeys(rand io.Reader, sp *SecretParams, attrs *Attributes) (*
 	}, nil
 }
 
+// checkLabel returns an error if the key lacks a matrix that decapsulate
+// needs for label. unmarshalBinary does not check that k3 and k3wild cover
+// the key's attributes.
+func (a *AttributesKey) checkLabel(label string) error {
+	if a.k3[label] == nil {
+		return fmt.Errorf("missing key data for Label %s", label)
+	}
+	if (*a.a)[label].wild && a.k3wild[label] == nil {
+		return fmt.Errorf("missing wildcard data for Label %s", label)
+	}
+	return nil
+}
+
 // Decapsulate decapsulates
 func decapsulate(header *ciphertextHeader, key *AttributesKey) (*pairing.Gt, error) {
 	// First we need to determine the satisfying assignment: which attributes in attr
@@ -750,6 +763,9 @@ func decapsulate(header *ciphertextHeader, key *AttributesKey) (*pairing.Gt, err
 		mt := sat.matches[k]
 		j := pi[mt.wire]
 
+		if err = key.checkLabel(mt.label); err != nil {
+			return nil, err
+		}
 		if header.c3[mt.wire] == nil || header.c3[mt.wire].cols != 1 {
 			return nil, fmt.Errorf("invalid ciphertext: bad c3[%d] dimensions", mt.wire)
 		}
@@ -765,9 +781,6 @@ func decapsulate(header *ciphertextHeader, key *AttributesKey) (*pairing.Gt, err
 			p1[j].add(p1[j], header.c3[mt.wire])
 
 			if (*key.a)[mt.label].wild {
-				if key.k3wild[mt.label] == nil {
-					return nil, fmt.Errorf("missing wildcard data for Label %s", mt.label)
-				}
 				y := header.p.Inputs[mt.wire].Value
 				tmp1 := newMatrixG1(0, 0)
 				tmp1.scalarMult(y, key.k3[mt.label])
