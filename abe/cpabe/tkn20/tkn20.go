@@ -2,6 +2,9 @@
 
 // Package tkn20 implements a ciphertext-policy ABE by Tomida, Kawahara, Nishimaki.
 //
+// Deprecated: TKN20 relies on pairings. Do not use it in new systems.
+// Migrate existing uses immediately. See the [USG joint statement on post-quantum cryptography].
+//
 // This is an implementation of an IND-CCA2 secure variant of the Ciphertext-Policy
 // Attribute Based Encryption (CP-ABE) scheme by
 // J. Tomida, Y. Kawahara, and R. Nishimaki. Fast, compact, and expressive
@@ -17,6 +20,8 @@
 //   - [AttributeKey.Decrypt]
 //   - [Attributes.CouldDecrypt]
 //   - [Policy.ExtractFromCiphertext]
+//
+// [USG joint statement on post-quantum cryptography]: https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4687735/usg-follow-up-joint-statement-on-post-quantum-cryptography/
 package tkn20
 
 import (

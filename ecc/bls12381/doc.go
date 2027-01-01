@@ -1,5 +1,8 @@
 // Package bls12381 provides bilinear pairings using the BLS12-381 curve.
 //
+// Deprecated: Do not use BLS12-381 pairings in new systems. Migrate existing
+// uses immediately. See the [USG joint statement on post-quantum cryptography].
+//
 // A pairing system consists of three groups G1 and G2 (additive notation) and
 // Gt (multiplicative notation) of the same order.
 // Scalars can be used interchangeably between groups.
@@ -69,4 +72,6 @@
 //	|  1  |   1   |   1   | Infinity,       |   Invalid    |
 //	|     |       |       | One.            |              |
 //	|------------------------------------------------------|
+//
+// [USG joint statement on post-quantum cryptography]: https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4687735/usg-follow-up-joint-statement-on-post-quantum-cryptography/
 package bls12381

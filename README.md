@@ -16,6 +16,14 @@ Curve Cryptography (ECC).
 
 🚨 This library is offered as-is, and without a guarantee. Therefore, it is expected that changes in the code, repository, and API occur in the future. We recommend to take caution before using this library in a production application since part of its content is experimental. All security issues must be reported, please notify us immediately following the instructions given in our [Security Policy](https://github.com/cloudflare/circl/security/policy).
 
+### Pairing-based cryptography is deprecated
+
+**Do not use BLS12-381 pairings (ecc/bls12381), BLS signatures (sign/bls), or
+TKN20 CP-ABE (abe/cpabe/tkn20) in new systems.** The [USG joint statement on
+post-quantum cryptography](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4687735/usg-follow-up-joint-statement-on-post-quantum-cryptography/)
+calls for immediate mitigation of pairing-based cryptography. Prioritize
+migration of existing deployments to post-quantum protocols.
+
 ### Constant-Time Caveats
 
 ⚠️ Not every package in CIRCL is constant time. The following packages document, at the
@@ -65,14 +73,14 @@ Alternatively, look at the [Cloudflare Go](https://github.com/cloudflare/go/tree
 |:---:|
 
 - [Ed25519](./sign/ed25519) and [Ed448](./sign/ed448) signatures. ([RFC-8032])
-- [BLS](./sign/bls) signatures. ([draft-irtf-cfrg-bls-signature](https://datatracker.ietf.org/doc/draft-irtf-cfrg-bls-signature/))
+- (**deprecated**) [BLS](./sign/bls) signatures. ([draft-irtf-cfrg-bls-signature](https://datatracker.ietf.org/doc/draft-irtf-cfrg-bls-signature/))
 
 | Prime Groups |
 |:---:|
 
  - [P-256, P-384, P-521](./group). ([FIPS 186-5])
  - [Ristretto](./group) group. ([RFC-9496])
- - [Bilinear pairings](./ecc/bls12381): with the [BLS12-381] curve, and hash to G1 and G2.
+ - (**deprecated**) [Bilinear pairings](./ecc/bls12381): with the [BLS12-381] curve, and hash to G1 and G2.
  - [Hash to curve](./group), hash to field, XMD and XOF [expanders](./expander). ([RFC-9380])
 
 | High-Level Protocols |
@@ -82,7 +90,7 @@ Alternatively, look at the [Cloudflare Go](https://github.com/cloudflare/go/tree
  - [VOPRF](./oprf): Verifiable Oblivious Pseudorandom functions. ([RFC-9497])
  - [RSA Blind Signatures](./blindsign/blindrsa). ([RFC-9474])
  - [Partially-blind](./blindsign/blindrsa/partiallyblindrsa/) RSA Signatures. ([draft-cfrg-partially-blind-rsa](https://datatracker.ietf.org/doc/draft-amjad-cfrg-partially-blind-rsa/))
- - [CPABE](./abe/cpabe): Ciphertext-Policy Attribute-Based Encryption. ([ia.cr/2019/966])
+ - (**deprecated**) [TKN20 CP-ABE](./abe/cpabe/tkn20): Ciphertext-Policy Attribute-Based Encryption. ([ia.cr/2019/966])
  - [OT](./ot/simot): Simplest Oblivious Transfer ([ia.cr/2015/267]).
  - [Threshold RSA](./tss/rsa) Signatures ([Shoup Eurocrypt 2000](https://www.iacr.org/archive/eurocrypt2000/1807/18070209-new.pdf)).
  - [Prio3](./vdaf/prio3) Verifiable Distributed Aggregation Function ([draft-irtf-cfrg-vdaf](https://datatracker.ietf.org/doc/draft-irtf-cfrg-vdaf/)).
@@ -148,7 +156,7 @@ Alternatively, look at the [Cloudflare Go](https://github.com/cloudflare/go/tree
  - P-384 Curve
  - [FourQ](https://eprint.iacr.org/2015/565)
  - [Goldilocks](https://eprint.iacr.org/2015/625)
- - [BLS12-381](https://electriccoin.co/blog/new-snark-curve/)
+ - (**deprecated**) [BLS12-381](https://electriccoin.co/blog/new-snark-curve/)
 
 ## Testing and Benchmarking
 
