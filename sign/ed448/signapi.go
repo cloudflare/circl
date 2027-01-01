@@ -2,6 +2,7 @@ package ed448
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/asn1"
 
 	"github.com/cloudflare/circl/sign"
@@ -83,7 +84,14 @@ func (*scheme) UnmarshalBinaryPrivateKey(buf []byte) (sign.PrivateKey, error) {
 	if len(buf) != PrivateKeySize {
 		return nil, sign.ErrPrivKeySize
 	}
-	priv := make(PrivateKey, PrivateKeySize)
-	copy(priv, buf[:PrivateKeySize])
+	// NOTE Previous versions accepted a public key not matching the seed.
+	//
+	// Signing hashes the stored public key into the challenge, but not into the
+	// nonce (RFC 8032, Section 5.2.6), so it must be the one derived from the
+	// seed.
+	priv := NewKeyFromSeed(buf[:SeedSize])
+	if subtle.ConstantTimeCompare(priv, buf) != 1 {
+		return nil, sign.ErrPrivKey
+	}
 	return priv, nil
 }

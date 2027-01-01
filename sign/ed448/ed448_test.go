@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/cloudflare/circl/internal/test"
+	"github.com/cloudflare/circl/sign"
 	"github.com/cloudflare/circl/sign/ed448"
 )
 
@@ -339,5 +340,27 @@ func TestSignVerifyNilOpts(t *testing.T) {
 	}
 	if !ed448.VerifyAny(pub, msg, sig, nil) {
 		t.Fatal("VerifyAny with nil opts returned false for valid signature")
+	}
+}
+
+func TestUnmarshalInconsistentPrivateKey(t *testing.T) {
+	scheme := ed448.Scheme()
+	seed := make([]byte, ed448.SeedSize)
+	key := ed448.NewKeyFromSeed(seed)
+
+	got, err := scheme.UnmarshalBinaryPrivateKey(key)
+	test.CheckNoErr(t, err, "valid key rejected")
+	if !key.Equal(got) {
+		test.ReportError(t, got, key)
+	}
+
+	// Changing any byte of the seed or of the public key breaks the pair.
+	for i := range key {
+		bad := append([]byte{}, key...)
+		bad[i] ^= 1
+		_, err = scheme.UnmarshalBinaryPrivateKey(bad)
+		if !errors.Is(err, sign.ErrPrivKey) {
+			test.ReportError(t, err, sign.ErrPrivKey, i)
+		}
 	}
 }

@@ -99,6 +99,10 @@ const (
 )
 
 // PrivateKey is the type of Ed25519 private keys. It implements crypto.Signer.
+//
+// It holds the seed followed by the public key. Converting bytes to a
+// PrivateKey does not check that the two belong together. Use NewKeyFromSeed,
+// or UnmarshalBinaryPrivateKey of Scheme, for keys from untrusted storage.
 type PrivateKey []byte
 
 // Equal reports whether priv and x have the same value.
