@@ -128,6 +128,19 @@ jobs:
         run: go build -v ./...
       - name: Testing
         run: go test -v -count=1 ./...
+  govulncheck:
+    name: govulncheck
+    runs-on: ubuntu-24.04
+    needs: [amd64_job]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.26'
+      - name: Run govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
   analyze:
     name: Analyze with CodeQL
     runs-on: ubuntu-24.04
