@@ -538,3 +538,57 @@ func benchAPI(b *testing.B, server commonServer, client commonClient) {
 		}
 	})
 }
+
+// TestServerEvaluateRejectsInvalidElements ensures the server-side Evaluate
+// boundary rejects blinded elements that the client-side validation already
+// rejects: nil elements, the group identity, and elements from another
+// group. Accepting the identity would return the publicly known value
+// identity^k = identity (with a DLEQ proof in verifiable modes), and a nil
+// element panics inside Mul. See issue #747.
+func TestServerEvaluateRejectsInvalidElements(t *testing.T) {
+	key, err := GenerateKey(SuiteP256, rand.Reader)
+	test.CheckNoErr(t, err, "failed private key generation")
+	info := []byte("shared info")
+
+	servers := []struct {
+		name     string
+		evaluate func(*EvaluationRequest) (*Evaluation, error)
+	}{
+		{"OPRF", NewServer(SuiteP256, key).Evaluate},
+		{"VOPRF", NewVerifiableServer(SuiteP256, key).Evaluate},
+		{"POPRF", func(req *EvaluationRequest) (*Evaluation, error) {
+			return NewPartialObliviousServer(SuiteP256, key).Evaluate(req, info)
+		}},
+	}
+
+	good := group.P256.Generator()
+	requests := []struct {
+		name string
+		req  *EvaluationRequest
+	}{
+		{"nil request", nil},
+		{"empty request", &EvaluationRequest{}},
+		{"nil element", &EvaluationRequest{Elements: []Blinded{nil}}},
+		{"identity element", &EvaluationRequest{Elements: []Blinded{group.P256.Identity()}}},
+		{"wrong-group element", &EvaluationRequest{Elements: []Blinded{group.P384.Generator()}}},
+		{"identity after valid element", &EvaluationRequest{Elements: []Blinded{good, group.P256.Identity()}}},
+	}
+
+	for _, srv := range servers {
+		t.Run(srv.name, func(t *testing.T) {
+			for _, tc := range requests {
+				t.Run(tc.name, func(t *testing.T) {
+					if out, err := srv.evaluate(tc.req); err != ErrInvalidInput || out != nil {
+						t.Fatalf("got output %v and error %v, want nil and %v", out, err, ErrInvalidInput)
+					}
+				})
+			}
+
+			// A well-formed request must still be accepted.
+			out, err := srv.evaluate(&EvaluationRequest{Elements: []Blinded{good}})
+			test.CheckNoErr(t, err, "valid request must be accepted")
+			test.CheckOk(out != nil && len(out.Elements) == 1 && !out.Elements[0].IsIdentity(),
+				"valid request must produce a non-identity evaluation", t)
+		})
+	}
+}

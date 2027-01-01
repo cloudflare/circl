@@ -31,13 +31,44 @@ func (s server) evaluate(elements []Blinded, secret Blind) []Evaluated {
 	return evaluations
 }
 
+// validateRequest rejects blinded elements that client-side validation
+// already rejects (see client.validate): a nil request or element, an
+// element from another group, and the group identity. The identity must
+// not be evaluated: identity^k is the publicly known identity, and in
+// verifiable modes the server would also produce a DLEQ proof for it.
+// Blinded elements are public client-supplied values, so these checks
+// do not depend on secret data.
+func (s server) validateRequest(req *EvaluationRequest) error {
+	if req == nil || len(req.Elements) == 0 {
+		return ErrInvalidInput
+	}
+
+	wantGroup := *s.params.group.Params()
+	for i := range req.Elements {
+		e := req.Elements[i]
+		if e == nil || *e.Group().Params() != wantGroup || e.IsIdentity() {
+			return ErrInvalidInput
+		}
+	}
+
+	return nil
+}
+
 func (s Server) Evaluate(req *EvaluationRequest) (*Evaluation, error) {
+	if err := s.validateRequest(req); err != nil {
+		return nil, err
+	}
+
 	evaluations := s.server.evaluate(req.Elements, s.privateKey.k)
 
 	return &Evaluation{evaluations, nil}, nil
 }
 
 func (s VerifiableServer) Evaluate(req *EvaluationRequest) (*Evaluation, error) {
+	if err := s.validateRequest(req); err != nil {
+		return nil, err
+	}
+
 	evaluations := s.server.evaluate(req.Elements, s.privateKey.k)
 
 	proof, err := dleq.Prover{Params: s.getDLEQParams()}.ProveBatchRFC9497(
@@ -55,6 +86,10 @@ func (s VerifiableServer) Evaluate(req *EvaluationRequest) (*Evaluation, error) 
 }
 
 func (s PartialObliviousServer) Evaluate(req *EvaluationRequest, info []byte) (*Evaluation, error) {
+	if err := s.validateRequest(req); err != nil {
+		return nil, err
+	}
+
 	keyProof, evalSecret, err := s.secretFromInfo(info)
 	if err != nil {
 		return nil, err
