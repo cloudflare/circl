@@ -127,6 +127,9 @@ var (
 	// the wrong size.
 	ErrPrivKeySize = errors.New("wrong size for private key")
 
+	// ErrPrivKey is the error used if the provided private key is invalid.
+	ErrPrivKey = errors.New("invalid private key")
+
 	// ErrContextNotSupported is the error used if a context is not
 	// supported.
 	ErrContextNotSupported = errors.New("context not supported")

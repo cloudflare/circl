@@ -202,3 +202,40 @@ func TestUnmarshalAlgorithmParameters(t *testing.T) {
 		})
 	}
 }
+
+func TestUnmarshalMismatchedEdDSAKey(t *testing.T) {
+	for _, scheme := range []sign.Scheme{ed25519.Scheme(), ed448.Scheme()} {
+		t.Run(scheme.Name(), func(t *testing.T) {
+			_, sk, err := scheme.GenerateKey()
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			// Flip a bit in the public key stored after the seed.
+			switch k := sk.(type) {
+			case ed25519.PrivateKey:
+				k[ed25519.SeedSize] ^= 1
+			case ed448.PrivateKey:
+				k[ed448.SeedSize] ^= 1
+			default:
+				t.Fatalf("unexpected type %T", sk)
+			}
+
+			der, err := pki.MarshalPKIXPrivateKey(sk)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = pki.UnmarshalPKIXPrivateKey(der); !errors.Is(err, sign.ErrPrivKey) {
+				t.Errorf("UnmarshalPKIXPrivateKey: got %v, want %v", err, sign.ErrPrivKey)
+			}
+
+			pem, err := pki.MarshalPEMPrivateKey(sk)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = pki.UnmarshalPEMPrivateKey(pem); !errors.Is(err, sign.ErrPrivKey) {
+				t.Errorf("UnmarshalPEMPrivateKey: got %v, want %v", err, sign.ErrPrivKey)
+			}
+		})
+	}
+}
