@@ -65,3 +65,49 @@ func TestNewKeyFromSeed(t *testing.T) {
 		})
 	}
 }
+
+func TestUnmarshalInconsistentPrivateKey(t *testing.T) {
+	for _, name := range []string{
+		"Dilithium2", "Dilithium3", "Dilithium5",
+		"ML-DSA-44", "ML-DSA-65", "ML-DSA-87",
+	} {
+		t.Run(name, func(t *testing.T) {
+			scheme := schemes.ByName(name)
+			if scheme == nil {
+				t.Fatal()
+			}
+			var seed [32]byte
+			_, sk := scheme.DeriveKey(seed[:])
+			good, err := sk.MarshalBinary()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = scheme.UnmarshalBinaryPrivateKey(good); err != nil {
+				t.Fatalf("valid key: %v", err)
+			}
+
+			// Flip a byte of the stored tr = CRH(pk).
+			bad := append([]byte(nil), good...)
+			bad[64] ^= 1
+			if _, err = scheme.UnmarshalBinaryPrivateKey(bad); err == nil {
+				t.Fatal("UnmarshalBinaryPrivateKey accepted an inconsistent key")
+			}
+
+			// UnmarshalBinary rejects it too and leaves the receiver as it was.
+			u, ok := sk.(interface{ UnmarshalBinary([]byte) error })
+			if !ok {
+				t.Fatal("no UnmarshalBinary")
+			}
+			if err = u.UnmarshalBinary(bad); err == nil {
+				t.Fatal("UnmarshalBinary accepted an inconsistent key")
+			}
+			after, err := sk.MarshalBinary()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(after) != string(good) {
+				t.Fatal("failed UnmarshalBinary modified the key")
+			}
+		})
+	}
+}

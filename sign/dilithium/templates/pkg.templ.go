@@ -219,6 +219,10 @@ func (pk *PublicKey) Unpack(buf *[PublicKeySize]byte) {
 }
 
 // Sets sk to the private key encoded in buf.
+//
+// Unpack does not check that the encoded components belong together;
+// UnmarshalBinary does, and rejects a key that key generation could not
+// have produced.
 func (sk *PrivateKey) Unpack(buf *[PrivateKeySize]byte) {
 	(*internal.PrivateKey)(sk).Unpack(buf)
 }
@@ -275,7 +279,12 @@ func (sk *PrivateKey) UnmarshalBinary(data []byte) error {
 	}
 	var buf [PrivateKeySize]byte
 	copy(buf[:], data)
-	sk.Unpack(&buf)
+	var ret PrivateKey
+	ret.Unpack(&buf)
+	if !(*internal.PrivateKey)(&ret).IsConsistent() {
+		return errInconsistentPrivateKey
+	}
+	*sk = ret
 	return nil
 }
 
@@ -388,6 +397,10 @@ func (pk *PublicKey) Equal(other crypto.PublicKey) bool {
 
 type scheme struct{}
 var sch sign.Scheme = &scheme{}
+
+var errInconsistentPrivateKey = errors.New(
+	"{{.Pkg}}: packed private key is not consistent with its public key",
+)
 
 // Scheme returns a generic signature interface for {{ .Name }}.
 func Scheme() sign.Scheme { return sch }
@@ -520,6 +533,9 @@ func (*scheme) UnmarshalBinaryPrivateKey(buf []byte) (sign.PrivateKey, error) {
 
 	copy(buf2[:], buf)
 	ret.Unpack(&buf2)
+	if !(*internal.PrivateKey)(&ret).IsConsistent() {
+		return nil, errInconsistentPrivateKey
+	}
 	return &ret, nil
 }
 

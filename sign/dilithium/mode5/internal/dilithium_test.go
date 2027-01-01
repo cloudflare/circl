@@ -152,3 +152,60 @@ func TestGamma1Size(t *testing.T) {
 		t.Fatal()
 	}
 }
+
+func TestPrivateKeyIsConsistent(t *testing.T) {
+	var seed [common.SeedSize]byte
+	for i := uint64(0); i < 10; i++ {
+		binary.LittleEndian.PutUint64(seed[:], i)
+		_, sk := NewKeyFromSeed(&seed)
+		if !sk.IsConsistent() {
+			t.Fatalf("seed %d: generated key is not consistent", i)
+		}
+	}
+
+	_, sk := NewKeyFromSeed(&seed)
+	var skb [PrivateKeySize]byte
+	sk.Pack(&skb)
+
+	s1 := 64 + TRSize
+	s2 := s1 + PolyLeqEtaSize*L
+	t0 := s2 + PolyLeqEtaSize*K
+	// A packed coefficient x stands for η-x, so all ones is above 2η.
+	outOfRange := byte(1<<DoubleEtaBits - 1)
+
+	for _, tc := range []struct {
+		name   string
+		modify func(b *[PrivateKeySize]byte)
+		want   bool
+	}{
+		{"unchanged", func(b *[PrivateKeySize]byte) {}, true},
+		// K only seeds the signing randomness; nothing else depends on it.
+		{"key", func(b *[PrivateKeySize]byte) { b[32] ^= 1 }, true},
+		{"rho", func(b *[PrivateKeySize]byte) { b[0] ^= 1 }, false},
+		{"tr", func(b *[PrivateKeySize]byte) { b[64] ^= 1 }, false},
+		{"s1 changed", func(b *[PrivateKeySize]byte) { b[s1] ^= 1 }, false},
+		{"s1 out of range", func(b *[PrivateKeySize]byte) { b[s1] |= outOfRange }, false},
+		{"s2 changed", func(b *[PrivateKeySize]byte) { b[s2] ^= 1 }, false},
+		{"s2 out of range", func(b *[PrivateKeySize]byte) { b[s2] |= outOfRange }, false},
+		{"t0", func(b *[PrivateKeySize]byte) { b[t0] ^= 1 }, false},
+		{"t0 last byte", func(b *[PrivateKeySize]byte) { b[PrivateKeySize-1] ^= 1 }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			buf := skb
+			tc.modify(&buf)
+			var sk2 PrivateKey
+			sk2.Unpack(&buf)
+			if got := sk2.IsConsistent(); got != tc.want {
+				t.Fatalf("IsConsistent() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func BenchmarkSkIsConsistent(b *testing.B) {
+	var seed [common.SeedSize]byte
+	_, sk := NewKeyFromSeed(&seed)
+	for i := 0; i < b.N; i++ {
+		sk.IsConsistent()
+	}
+}

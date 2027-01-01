@@ -162,6 +162,47 @@ func (sk *PrivateKey) Unpack(buf *[PrivateKeySize]byte) {
 	sk.s2h.NTT()
 }
 
+// IsConsistent reports whether sk is a private key that key generation
+// could have produced: the coefficients of s₁ and s₂ lie in [-η, η], and
+// t₀ and tr are the values derived from ρ, s₁ and s₂. Unpack does not
+// check this. The cost is about that of deriving the public key.
+func (sk *PrivateKey) IsConsistent() bool {
+	// Unpacked coefficients are q+η-x for a packed x ≥ 0, so they are at
+	// most q+η, and at least q-η exactly when x ≤ 2η.
+	acc := uint32(0)
+	for i := 0; i < L; i++ {
+		for j := 0; j < common.N; j++ {
+			acc |= (sk.s1[i][j] - (common.Q - Eta)) >> 31
+		}
+	}
+	for i := 0; i < K; i++ {
+		for j := 0; j < common.N; j++ {
+			acc |= (sk.s2[i][j] - (common.Q - Eta)) >> 31
+		}
+	}
+
+	var t0, t1 VecK
+	sk.computeT0andT1(&t0, &t1)
+
+	var got, want [common.PolyT0Size * K]byte
+	t0.PackT0(got[:])
+	sk.t0.PackT0(want[:])
+
+	// tr = CRH(ρ ‖ t1) = CRH(pk)
+	var pk [PublicKeySize]byte
+	var tr [TRSize]byte
+	copy(pk[:32], sk.rho[:])
+	t1.PackT1(pk[32:])
+	h := sha3.NewShake256()
+	_, _ = h.Write(pk[:])
+	_, _ = h.Read(tr[:])
+
+	ok := subtle.ConstantTimeCompare(got[:], want[:]) &
+		subtle.ConstantTimeCompare(tr[:], sk.tr[:]) &
+		subtle.ConstantTimeEq(int32(acc), 0)
+	return ok == 1
+}
+
 // GenerateKey generates a public/private key pair using entropy from rand.
 // If rand is nil, crypto/rand.Reader will be used.
 func GenerateKey(rand io.Reader) (*PublicKey, *PrivateKey, error) {
