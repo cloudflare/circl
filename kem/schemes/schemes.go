@@ -51,6 +51,8 @@ var allSchemes = [...]kem.Scheme{
 	hybrid.Kyber1024X448(),
 	hybrid.P256Kyber768Draft00(),
 	hybrid.X25519MLKEM768(),
+	hybrid.SecP256r1MLKEM768(),
+	hybrid.SecP384r1MLKEM1024(),
 	xwing.Scheme(),
 }
 
