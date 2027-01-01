@@ -67,6 +67,7 @@ func addAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 
@@ -100,6 +101,7 @@ func subAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 
@@ -483,6 +485,7 @@ func invNttAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 
@@ -777,6 +780,7 @@ func nttAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 
@@ -924,6 +928,7 @@ func mulHatAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 
@@ -968,6 +973,7 @@ func tangleAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 
@@ -1012,6 +1018,7 @@ func detangleAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 
@@ -1063,6 +1070,7 @@ func barrettReduceAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 
@@ -1143,6 +1151,7 @@ func normalizeAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 

@@ -327,6 +327,7 @@ func nttAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 
@@ -615,6 +616,7 @@ func invNttAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 
@@ -698,6 +700,7 @@ func mulHatAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 
@@ -731,6 +734,7 @@ func addAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 
@@ -770,6 +774,7 @@ func subAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 
@@ -834,6 +839,7 @@ func packLe16AVX2() {
 		VMOVDQU(a[7], Mem{Base: bufPtr, Disp: 32 * j})
 	}
 
+	VZEROUPPER()
 	RET()
 }
 
@@ -887,6 +893,7 @@ func reduceLe2QAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 
@@ -935,6 +942,7 @@ func le2qModQAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 
@@ -1019,11 +1027,13 @@ func exceedsAVX2() {
 	ret := GP8()
 	XORB(ret, ret)
 	Store(ret, ReturnIndex(0))
+	VZEROUPPER()
 	RET()
 
 	Label("exceeded")
 	MOVB(U8(1), ret)
 	Store(ret, ReturnIndex(0))
+	VZEROUPPER()
 	RET()
 }
 
@@ -1050,6 +1060,7 @@ func mulBy2toDAVX2() {
 		}
 	}
 
+	VZEROUPPER()
 	RET()
 }
 

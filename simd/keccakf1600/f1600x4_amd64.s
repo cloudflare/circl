@@ -896,4 +896,5 @@ loop:
 	ADDQ         $0x20, CX
 	SUBQ         $0x00000001, DX
 	JNZ          loop
+	VZEROUPPER
 	RET

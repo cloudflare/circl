@@ -149,6 +149,7 @@ func main() {
 	SUBQ(U32(1), superRound)
 	JNZ(LabelRef("loop"))
 
+	VZEROUPPER()
 	RET()
 
 	Generate()

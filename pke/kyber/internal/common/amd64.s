@@ -74,6 +74,7 @@ TEXT ·addAVX2(SB), NOSPLIT, $0-24
 	VMOVDQU Y11, 416(AX)
 	VMOVDQU Y13, 448(AX)
 	VMOVDQU Y15, 480(AX)
+	VZEROUPPER
 	RET
 
 // func subAVX2(p *[256]int16, a *[256]int16, b *[256]int16)
@@ -146,6 +147,7 @@ TEXT ·subAVX2(SB), NOSPLIT, $0-24
 	VMOVDQU Y11, 416(AX)
 	VMOVDQU Y13, 448(AX)
 	VMOVDQU Y15, 480(AX)
+	VZEROUPPER
 	RET
 
 // func nttAVX2(p *[256]int16)
@@ -730,6 +732,7 @@ TEXT ·nttAVX2(SB), NOSPLIT, $0-8
 	VMOVDQU      Y12, 416(AX)
 	VMOVDQU      Y13, 448(AX)
 	VMOVDQU      Y14, 480(AX)
+	VZEROUPPER
 	RET
 
 // func invNttAVX2(p *[256]int16)
@@ -1436,6 +1439,7 @@ TEXT ·invNttAVX2(SB), NOSPLIT, $0-8
 	VMOVDQU      Y12, 416(AX)
 	VMOVDQU      Y13, 448(AX)
 	VMOVDQU      Y14, 480(AX)
+	VZEROUPPER
 	RET
 
 // func mulHatAVX2(p *[256]int16, a *[256]int16, b *[256]int16)
@@ -1739,6 +1743,7 @@ TEXT ·mulHatAVX2(SB), NOSPLIT, $8-24
 	VMOVDQU      Y5, 416(AX)
 	VMOVDQU      Y6, 448(AX)
 	VMOVDQU      Y7, 480(AX)
+	VZEROUPPER
 	RET
 
 // func detangleAVX2(p *[256]int16)
@@ -1905,6 +1910,7 @@ TEXT ·detangleAVX2(SB), NOSPLIT, $0-8
 	VMOVDQU     Y5, 416(AX)
 	VMOVDQU     Y6, 448(AX)
 	VMOVDQU     Y7, 480(AX)
+	VZEROUPPER
 	RET
 
 // func tangleAVX2(p *[256]int16)
@@ -2071,6 +2077,7 @@ TEXT ·tangleAVX2(SB), NOSPLIT, $0-8
 	VMOVDQU     Y5, 416(AX)
 	VMOVDQU     Y6, 448(AX)
 	VMOVDQU     Y7, 480(AX)
+	VZEROUPPER
 	RET
 
 // func barrettReduceAVX2(p *[256]int16)
@@ -2179,6 +2186,7 @@ TEXT ·barrettReduceAVX2(SB), NOSPLIT, $0-8
 	VMOVDQU      Y1, 416(AX)
 	VMOVDQU      Y2, 448(AX)
 	VMOVDQU      Y3, 480(AX)
+	VZEROUPPER
 	RET
 
 // func normalizeAVX2(p *[256]int16)
@@ -2351,4 +2359,5 @@ TEXT ·normalizeAVX2(SB), NOSPLIT, $0-8
 	VMOVDQU      Y1, 416(AX)
 	VMOVDQU      Y2, 448(AX)
 	VMOVDQU      Y3, 480(AX)
+	VZEROUPPER
 	RET
