@@ -92,7 +92,7 @@ func TestRound2SenderPanicsOnReuse(t *testing.T) {
 	var sender Sender
 	var receiver0, receiver1 Receiver
 	myGroup := group.P256
-	m0, m1 := []byte("message zero"), []byte("message one")
+	m0, m1 := []byte("message zero"), []byte("message one!")
 
 	A := sender.InitSender(myGroup, m0, m1, 0)
 	B0 := receiver0.Round1Receiver(myGroup, 0, 0, A)
@@ -253,4 +253,22 @@ func BenchmarkSimOT(b *testing.B) {
 func BenchmarkSimOTRound(b *testing.B) {
 	currGroup := group.P256
 	benchmarkSimOTRound(b, currGroup)
+}
+
+func TestInitSenderPanicsOnUnequalLengths(t *testing.T) {
+	var sender Sender
+	defer func() {
+		if recover() == nil {
+			t.Fatal("InitSender with unequal m0/m1 lengths did not panic")
+		}
+	}()
+	sender.InitSender(group.P256, []byte("short"), []byte("a-bit-longer-message"), 0)
+}
+
+func TestInitSenderAcceptsEqualLengths(t *testing.T) {
+	var sender Sender
+	A := sender.InitSender(group.P256, []byte("message zero"), []byte("message one!"), 0)
+	if A == nil {
+		t.Fatal("InitSender with equal lengths returned nil")
+	}
 }

@@ -63,12 +63,20 @@ func aesDecGCM(key, ciphertext []byte) ([]byte, error) {
 }
 
 // Initialization
+//
+// InitSender panics if m0 and m1 have different lengths. The two messages
+// must be the same length because the receiver selects between their
+// ciphertexts in constant time, which requires equal-length buffers, and
+// AES-GCM ciphertext length reveals plaintext length.
 
 // Input: myGroup, the group we operate in
 // Input: m0, m1 the 2 message of the sender
 // Input: index, the index of this SimOT
 // Output: A = [a]G, a the sender randomness
 func (sender *Sender) InitSender(myGroup group.Group, m0, m1 []byte, index int) group.Element {
+	if len(m0) != len(m1) {
+		panic("simot: m0 and m1 must have the same length")
+	}
 	sender.a = myGroup.RandomNonZeroScalar(rand.Reader)
 	sender.consumed = false
 	sender.k0 = make([]byte, keyLength)
