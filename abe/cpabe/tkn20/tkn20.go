@@ -17,6 +17,11 @@
 //   - [AttributeKey.Decrypt]
 //   - [Attributes.CouldDecrypt]
 //   - [Policy.ExtractFromCiphertext]
+//
+// BUG(#695) This package stores data in a uint16. As a consequence, policies
+// whose `attribute length x complexity` exceeds uint16's max value will then
+// overflow. This means the resulting ciphertext cannot be then decrypted, as
+// the ciphertext's embedded policy does not match the rest of the ciphertext.
 package tkn20
 
 import (
