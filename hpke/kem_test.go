@@ -182,7 +182,7 @@ func TestKemEncapsulateDeterministicallySeedSize(t *testing.T) {
 				}
 
 				authScheme, ok := scheme.(kem.AuthScheme)
-				if !ok || kemID == hpke.KEM_X25519_KYBER768_DRAFT00 {
+				if !ok {
 					continue
 				}
 				_, _, err = authScheme.AuthEncapsulateDeterministically(pk, sk, seed)

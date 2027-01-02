@@ -97,6 +97,54 @@ func TestHybridKEMMalformedInputs(t *testing.T) {
 	}
 }
 
+// KEMs without Auth mode must make the Auth setups fail with
+// ErrInvalidAuthKEM instead of panicking.
+func TestAuthModeUnsupportedKEM(t *testing.T) {
+	for _, kemID := range []hpke.KEM{
+		hpke.KEM_X25519_KYBER768_DRAFT00,
+		hpke.KEM_XWING,
+	} {
+		scheme := kemID.Scheme()
+		t.Run(scheme.Name(), func(t *testing.T) {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Fatalf("panicked: %v", r)
+				}
+			}()
+
+			suite := hpke.NewSuite(kemID, hpke.KDF_HKDF_SHA256, hpke.AEAD_AES128GCM)
+			pk, sk, err := scheme.GenerateKeyPair()
+			if err != nil {
+				t.Fatal(err)
+			}
+			psk, pskID := []byte("a pre-shared key of 32 bytes...."), []byte("id")
+			enc := make([]byte, scheme.CiphertextSize())
+
+			sender, err := suite.NewSender(pk, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err = sender.SetupAuth(rand.Reader, sk); err != hpke.ErrInvalidAuthKEM {
+				t.Errorf("Sender.SetupAuth: got %v, want %v", err, hpke.ErrInvalidAuthKEM)
+			}
+			if _, _, err = sender.SetupAuthPSK(rand.Reader, sk, psk, pskID); err != hpke.ErrInvalidAuthKEM {
+				t.Errorf("Sender.SetupAuthPSK: got %v, want %v", err, hpke.ErrInvalidAuthKEM)
+			}
+
+			receiver, err := suite.NewReceiver(sk, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = receiver.SetupAuth(enc, pk); err != hpke.ErrInvalidAuthKEM {
+				t.Errorf("Receiver.SetupAuth: got %v, want %v", err, hpke.ErrInvalidAuthKEM)
+			}
+			if _, err = receiver.SetupAuthPSK(enc, psk, pskID, pk); err != hpke.ErrInvalidAuthKEM {
+				t.Errorf("Receiver.SetupAuthPSK: got %v, want %v", err, hpke.ErrInvalidAuthKEM)
+			}
+		})
+	}
+}
+
 func runHpkeBenchmark(b *testing.B, kem hpke.KEM, kdf hpke.KDF, aead hpke.AEAD) {
 	suite := hpke.NewSuite(kem, kdf, aead)
 

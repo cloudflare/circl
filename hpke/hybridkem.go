@@ -29,23 +29,6 @@ func (h hybridKEM) EncapsulationSeedSize() int {
 func (h hybridKEM) SharedKeySize() int { return h.kemA.SharedKeySize() + h.kemB.SharedKeySize() }
 func (h hybridKEM) Name() string       { return h.name }
 
-func (h hybridKEM) AuthDecapsulate(skR kem.PrivateKey,
-	ct []byte,
-	pkS kem.PublicKey,
-) ([]byte, error) {
-	panic("AuthDecapsulate is not supported for this KEM")
-}
-
-func (h hybridKEM) AuthEncapsulate(pkr kem.PublicKey, sks kem.PrivateKey) (
-	ct []byte, ss []byte, err error,
-) {
-	panic("AuthEncapsulate is not supported for this KEM")
-}
-
-func (h hybridKEM) AuthEncapsulateDeterministically(pkr kem.PublicKey, sks kem.PrivateKey, seed []byte) (ct, ss []byte, err error) {
-	panic("AuthEncapsulateDeterministically is not supported for this KEM")
-}
-
 func (h hybridKEM) Encapsulate(pkr kem.PublicKey) (
 	ct []byte, ss []byte, err error,
 ) {
