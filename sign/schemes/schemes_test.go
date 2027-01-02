@@ -134,6 +134,18 @@ func Example() {
 	// SLH-DSA-SHAKE-256s
 	// SLH-DSA-SHA2-256f
 	// SLH-DSA-SHAKE-256f
+	// FAEST-128s
+	// FAEST-128f
+	// FAEST-192s
+	// FAEST-192f
+	// FAEST-256s
+	// FAEST-256f
+	// FAEST-EM-128s
+	// FAEST-EM-128f
+	// FAEST-EM-192s
+	// FAEST-EM-192f
+	// FAEST-EM-256s
+	// FAEST-EM-256f
 }
 
 func BenchmarkGenerateKeyPair(b *testing.B) {

@@ -9,6 +9,7 @@
 //	Dilithium
 //	ML-DSA
 //	SLH-DSA
+//	FAEST
 package schemes
 
 import (
@@ -22,6 +23,7 @@ import (
 	"github.com/cloudflare/circl/sign/ed448"
 	"github.com/cloudflare/circl/sign/eddilithium2"
 	"github.com/cloudflare/circl/sign/eddilithium3"
+	"github.com/cloudflare/circl/sign/faest"
 	"github.com/cloudflare/circl/sign/mldsa/mldsa44"
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/cloudflare/circl/sign/mldsa/mldsa87"
@@ -51,6 +53,18 @@ var allSchemes = [...]sign.Scheme{
 	slhdsa.SHAKE_256s.Scheme(),
 	slhdsa.SHA2_256f.Scheme(),
 	slhdsa.SHAKE_256f.Scheme(),
+	faest.FAEST_128s.Scheme(),
+	faest.FAEST_128f.Scheme(),
+	faest.FAEST_192s.Scheme(),
+	faest.FAEST_192f.Scheme(),
+	faest.FAEST_256s.Scheme(),
+	faest.FAEST_256f.Scheme(),
+	faest.FAEST_EM_128s.Scheme(),
+	faest.FAEST_EM_128f.Scheme(),
+	faest.FAEST_EM_192s.Scheme(),
+	faest.FAEST_EM_192f.Scheme(),
+	faest.FAEST_EM_256s.Scheme(),
+	faest.FAEST_EM_256f.Scheme(),
 }
 
 var allSchemeNames map[string]sign.Scheme
